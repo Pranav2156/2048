@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  RotateCcw,
-  Undo2,
-  Palette,
-  Volume2,
-  VolumeX,
-  HelpCircle,
-} from 'lucide-react';
+  PaletteIcon3D,
+  VolumeOnIcon3D,
+  VolumeOffIcon3D,
+  HelpIcon3D,
+  UndoIcon3D,
+  RestartIcon3D,
+} from './Icons3D';
 import { ScorePopup, ThemeId } from '../types';
 import { ScoreBubble } from './ScoreBubble';
 import { THEMES } from '../themes/themes';
@@ -78,7 +78,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Change Theme"
             aria-label="Change Theme"
           >
-            <Palette size={17} />
+            <PaletteIcon3D size={19} />
             <span className="btn-label-desktop">Theme</span>
           </button>
 
@@ -88,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
             title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
             aria-label={isMuted ? 'Unmute Sound' : 'Mute Sound'}
           >
-            {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+            {isMuted ? <VolumeOffIcon3D size={19} /> : <VolumeOnIcon3D size={19} />}
           </button>
 
           <button
@@ -97,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="How to play"
             aria-label="How to play"
           >
-            <HelpCircle size={17} />
+            <HelpIcon3D size={19} />
           </button>
         </div>
 
@@ -109,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Undo last move (Z)"
             aria-label="Undo last move"
           >
-            <Undo2 size={17} />
+            <UndoIcon3D size={19} />
             <span className="btn-label-desktop">Undo</span>
           </button>
 
@@ -119,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Start new game (R)"
             aria-label="Start new game"
           >
-            <RotateCcw size={17} />
+            <RestartIcon3D size={19} />
             <span>New Game</span>
           </button>
         </div>

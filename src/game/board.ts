@@ -2,13 +2,45 @@ import { Direction, Tile } from '../types';
 
 export const BOARD_SIZE = 4;
 
+export interface MergeEvent {
+  impactMs: number;
+  targetId: number;
+  absorbedId: number;
+  mergedValue: number;
+}
+
 export interface MoveOutcome {
   moved: boolean;
   slidingTiles: Tile[];
   mergedTiles: Tile[];
+  mergeEvents: MergeEvent[];
+  spawnedTile: Tile | null;
+  spawnDelayMs: number;
+  cleanupDelayMs: number;
   scoreGained: number;
   nextId: number;
   has2048: boolean;
+}
+
+/**
+ * Physical distance-scaled slide duration (ms) so short 1-cell slides feel crisp
+ * and long 3-cell slides glide gracefully across the board.
+ */
+export function getSlideDurationMs(distance: number): number {
+  if (distance <= 0) return 0;
+  if (distance === 1) return 85;
+  if (distance === 2) return 115;
+  return 145;
+}
+
+/**
+ * Exact collision time (ms) along our easeOutQuad curve where merging tiles visually
+ * close together & touch (~91-93% travel), eliminating pre-merge hesitation.
+ */
+export function getMergeImpactMs(distance: number): number {
+  if (distance <= 1) return 60;
+  if (distance === 2) return 88;
+  return 112;
 }
 
 /**
@@ -101,6 +133,8 @@ export function executeMove(
 
   const slidingResult: Tile[] = [];
   const mergedResult: Tile[] = [];
+  const mergeEvents: MergeEvent[] = [];
+  let maxMoveDistance = 0;
 
   // Determine iteration order based on direction
   const isHorizontal = direction === 'LEFT' || direction === 'RIGHT';
@@ -131,9 +165,15 @@ export function executeMove(
         const targetRow = isHorizontal ? primary : targetSecondary;
         const targetCol = isHorizontal ? targetSecondary : primary;
 
-        if (current.row !== targetRow || current.col !== targetCol || next.row !== targetRow || next.col !== targetCol) {
+        const distCurrent = Math.abs(current.row - targetRow) + Math.abs(current.col - targetCol);
+        const distNext = Math.abs(next.row - targetRow) + Math.abs(next.col - targetCol);
+        const pairDistance = Math.max(distCurrent, distNext);
+
+        if (distCurrent > 0 || distNext > 0) {
           moved = true;
         }
+
+        maxMoveDistance = Math.max(maxMoveDistance, pairDistance);
 
         const mergedValue = current.value * 2;
         scoreGained += mergedValue;
@@ -150,6 +190,8 @@ export function executeMove(
           col: targetCol,
           isNew: false,
           isMerged: false,
+          absorbed: false,
+          moveDistance: distCurrent,
         });
 
         slidingResult.push({
@@ -157,12 +199,13 @@ export function executeMove(
           row: targetRow,
           col: targetCol,
           deleted: true,
+          absorbed: false,
           isNew: false,
           isMerged: false,
+          moveDistance: distNext,
         });
 
-        // Phase 2 (Fused): current retains its identity/DOM node and smoothly upgrades to mergedValue
-        // next is absorbed, preventing any blinking or disappearance
+        // Final merged state: current retains its identity and upgrades to mergedValue
         mergedResult.push({
           ...current,
           row: targetRow,
@@ -170,6 +213,15 @@ export function executeMove(
           value: mergedValue,
           isMerged: true,
           isNew: false,
+          absorbed: false,
+          moveDistance: distCurrent,
+        });
+
+        mergeEvents.push({
+          impactMs: getMergeImpactMs(pairDistance),
+          targetId: current.id,
+          absorbedId: next.id,
+          mergedValue,
         });
 
         // Skip the merged tile
@@ -179,10 +231,13 @@ export function executeMove(
         // No merge, just slide to targetSecondary
         const targetRow = isHorizontal ? primary : targetSecondary;
         const targetCol = isHorizontal ? targetSecondary : primary;
+        const distCurrent = Math.abs(current.row - targetRow) + Math.abs(current.col - targetCol);
 
-        if (current.row !== targetRow || current.col !== targetCol) {
+        if (distCurrent > 0) {
           moved = true;
         }
+
+        maxMoveDistance = Math.max(maxMoveDistance, distCurrent);
 
         const movedTile: Tile = {
           ...current,
@@ -190,6 +245,8 @@ export function executeMove(
           col: targetCol,
           isNew: false,
           isMerged: false,
+          absorbed: false,
+          moveDistance: distCurrent,
         };
 
         slidingResult.push(movedTile);
@@ -206,27 +263,38 @@ export function executeMove(
       moved: false,
       slidingTiles: currentTiles,
       mergedTiles: currentTiles,
+      mergeEvents: [],
+      spawnedTile: null,
+      spawnDelayMs: 0,
+      cleanupDelayMs: 0,
       scoreGained: 0,
       nextId: initialNextId,
       has2048: false,
     };
   }
 
-  // Spawn a new tile into the merged state (Phase 2)
+  // Spawn a new tile once slides settle
   const spawnRes = spawnRandomTile(mergedResult, nextId);
   if (spawnRes.tile) {
     mergedResult.push(spawnRes.tile);
     nextId = spawnRes.nextId;
   }
 
-  // Ensure stable ID ordering for both phases so React reconciler never scrambles DOM nodes
+  // Ensure stable ID ordering so React reconciler never scrambles DOM nodes
   slidingResult.sort((a, b) => a.id - b.id);
   mergedResult.sort((a, b) => a.id - b.id);
+
+  const spawnDelayMs = getMergeImpactMs(maxMoveDistance);
+  const cleanupDelayMs = getSlideDurationMs(maxMoveDistance) + 35;
 
   return {
     moved: true,
     slidingTiles: slidingResult,
     mergedTiles: mergedResult,
+    mergeEvents,
+    spawnedTile: spawnRes.tile,
+    spawnDelayMs,
+    cleanupDelayMs,
     scoreGained,
     nextId,
     has2048,
@@ -243,6 +311,8 @@ export function purgeDeletedTiles(tiles: Tile[]): Tile[] {
       ...t,
       isNew: false,
       isMerged: false,
+      absorbed: false,
+      moveDistance: 0,
     }));
 }
 

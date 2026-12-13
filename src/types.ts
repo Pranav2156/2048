@@ -8,6 +8,8 @@ export interface Tile {
   isNew?: boolean;
   isMerged?: boolean;
   deleted?: boolean;
+  absorbed?: boolean; // Visually absorbed at touch instant while keeping DOM stable until move settles
+  moveDistance?: number; // Cells traveled on the current move (0..3)
 }
 
 export type ThemeId =

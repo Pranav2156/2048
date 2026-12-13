@@ -10,7 +10,7 @@ import { HowToPlayModal } from './components/HowToPlayModal';
 import { MobileControls } from './components/MobileControls';
 import { THEMES } from './themes/themes';
 import { ThemeId } from './types';
-import { Smartphone } from 'lucide-react';
+import { SmartphoneIcon3D } from './components/Icons3D';
 
 const STORAGE_KEY_THEME = '2048_theme_id_v1';
 
@@ -115,7 +115,7 @@ export const App: React.FC = () => {
               onClick={() => setShowDpad((prev) => !prev)}
               aria-label="Toggle on-screen D-pad buttons"
             >
-              <Smartphone size={15} />
+              <SmartphoneIcon3D size={17} />
               <span>{showDpad ? 'Hide Touch D-Pad' : 'Show Touch D-Pad'}</span>
             </button>
           </div>

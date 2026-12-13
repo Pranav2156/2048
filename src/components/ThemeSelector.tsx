@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Palette, Check, X } from 'lucide-react';
+import { PaletteIcon3D, CheckIcon3D, CloseIcon3D } from './Icons3D';
 import { THEMES } from '../themes/themes';
 import { ThemeId } from '../types';
 
@@ -49,11 +49,11 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
       <div className="modal-card theme-modal-card modal-pop" ref={panelRef}>
         <div className="theme-modal-header">
           <div className="theme-title-wrap">
-            <Palette size={22} className="theme-header-icon" />
+            <PaletteIcon3D size={24} className="theme-header-icon" />
             <h3 id="theme-modal-title">Select Color Theme</h3>
           </div>
           <button className="icon-btn-round" onClick={onClose} aria-label="Close theme selector">
-            <X size={18} />
+            <CloseIcon3D size={18} />
           </button>
         </div>
 
@@ -77,7 +77,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
                 <div className="theme-option-info">
                   <div className="theme-option-title-row">
                     <span className="theme-option-name">{theme.name}</span>
-                    {isSelected && <Check size={16} className="theme-check-icon" />}
+                    {isSelected && <CheckIcon3D size={18} className="theme-check-icon" />}
                   </div>
                   <span className="theme-option-sub">{theme.subtitle}</span>
                 </div>

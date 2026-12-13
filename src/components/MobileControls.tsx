@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowIcon3D } from './Icons3D';
 import { Direction } from '../types';
 
 interface MobileControlsProps {
@@ -15,28 +15,28 @@ export const MobileControls: React.FC<MobileControlsProps> = ({ onMove }) => {
           onClick={() => onMove('UP')}
           aria-label="Move Up"
         >
-          <ArrowUp size={22} />
+          <ArrowIcon3D direction="up" size={24} />
         </button>
         <button
           className="dpad-btn dpad-left"
           onClick={() => onMove('LEFT')}
           aria-label="Move Left"
         >
-          <ArrowLeft size={22} />
+          <ArrowIcon3D direction="left" size={24} />
         </button>
         <button
           className="dpad-btn dpad-right"
           onClick={() => onMove('RIGHT')}
           aria-label="Move Right"
         >
-          <ArrowRight size={22} />
+          <ArrowIcon3D direction="right" size={24} />
         </button>
         <button
           className="dpad-btn dpad-down"
           onClick={() => onMove('DOWN')}
           aria-label="Move Down"
         >
-          <ArrowDown size={22} />
+          <ArrowIcon3D direction="down" size={24} />
         </button>
       </div>
     </div>

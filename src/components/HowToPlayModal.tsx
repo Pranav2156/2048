@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { X, Smartphone, Keyboard } from 'lucide-react';
+import { CloseIcon3D, SmartphoneIcon3D, KeyboardIcon3D } from './Icons3D';
 
 interface HowToPlayModalProps {
   isOpen: boolean;
@@ -28,7 +28,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
         <div className="help-header">
           <h3 id="help-title" className="modal-title">How to Play 2048</h3>
           <button className="icon-btn-round" onClick={onClose} aria-label="Close modal">
-            <X size={18} />
+            <CloseIcon3D size={18} />
           </button>
         </div>
 
@@ -48,7 +48,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
 
           <div className="help-section">
             <div className="help-section-title">
-              <Keyboard size={16} />
+              <KeyboardIcon3D size={19} />
               <span>Keyboard Controls</span>
             </div>
             <ul className="help-list">
@@ -66,7 +66,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
 
           <div className="help-section">
             <div className="help-section-title">
-              <Smartphone size={16} />
+              <SmartphoneIcon3D size={19} />
               <span>Mobile Gestures</span>
             </div>
             <p className="help-desc">

@@ -1,12 +1,13 @@
 import React, { memo } from 'react';
 import { Tile } from '../types';
+import { getSlideDurationMs } from '../game/board';
 
 interface TileViewProps {
   tile: Tile;
 }
 
 export const TileView: React.FC<TileViewProps> = memo(({ tile }) => {
-  const { value, row, col, isNew, isMerged, deleted } = tile;
+  const { value, row, col, isNew, isMerged, deleted, absorbed, moveDistance } = tile;
 
   // Determine styling class based on value
   const valueClass = value <= 2048 ? `tile-${value}` : 'tile-super';
@@ -18,19 +19,27 @@ export const TileView: React.FC<TileViewProps> = memo(({ tile }) => {
   else if (digits === 4) fontScaleClass = 'tile-font-sm';
   else if (digits >= 5) fontScaleClass = 'tile-font-xs';
 
-  const statusClass = isNew
+  const statusClass = deleted
+    ? absorbed
+      ? 'tile-deleted tile-absorbed'
+      : 'tile-deleted'
+    : isNew
     ? 'tile-new tile-appear'
     : isMerged
     ? 'tile-merged tile-pop'
-    : deleted
-    ? 'tile-deleted'
     : '';
 
   const positionClass = `tile-position-${row + 1}-${col + 1} tile-pos-${row}-${col}`;
 
+  const inlineStyle =
+    moveDistance && moveDistance > 0
+      ? { transitionDuration: `${getSlideDurationMs(moveDistance)}ms` }
+      : undefined;
+
   return (
     <div
       className={`tile ${valueClass} ${fontScaleClass} ${positionClass} ${statusClass}`}
+      style={inlineStyle}
       data-value={value}
       aria-label={`Tile ${value}`}
     >

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, Play, RotateCcw } from 'lucide-react';
+import { TrophyIcon3D, PlayIcon3D, RestartIcon3D } from './Icons3D';
 
 interface WinModalProps {
   score: number;
@@ -12,7 +12,7 @@ export const WinModal: React.FC<WinModalProps> = ({ score, onContinue, onRestart
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="win-title">
       <div className="modal-card modal-pop">
         <div className="modal-icon-badge win-glow">
-          <Trophy size={42} className="trophy-icon" />
+          <TrophyIcon3D size={46} className="trophy-icon" />
         </div>
 
         <h2 id="win-title" className="modal-title">
@@ -34,7 +34,7 @@ export const WinModal: React.FC<WinModalProps> = ({ score, onContinue, onRestart
             onClick={onContinue}
             autoFocus
           >
-            <Play size={18} />
+            <PlayIcon3D size={20} />
             <span>Keep Playing</span>
           </button>
 
@@ -42,7 +42,7 @@ export const WinModal: React.FC<WinModalProps> = ({ score, onContinue, onRestart
             className="btn btn-secondary btn-lg"
             onClick={onRestart}
           >
-            <RotateCcw size={18} />
+            <RestartIcon3D size={20} />
             <span>New Game</span>
           </button>
         </div>

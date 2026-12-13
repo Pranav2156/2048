@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Undo2, Frown } from 'lucide-react';
+import { RestartIcon3D, UndoIcon3D, FrownIcon3D } from './Icons3D';
 
 interface GameOverModalProps {
   score: number;
@@ -22,7 +22,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
       <div className="modal-card modal-pop">
         <div className="modal-icon-badge game-over-badge">
-          <Frown size={40} />
+          <FrownIcon3D size={44} />
         </div>
 
         <h2 id="game-over-title" className="modal-title">
@@ -49,13 +49,13 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
         <div className="modal-actions">
           <button className="btn btn-primary btn-lg" onClick={onRestart} autoFocus>
-            <RotateCcw size={18} />
+            <RestartIcon3D size={20} />
             <span>Try Again</span>
           </button>
 
           {canUndo && (
             <button className="btn btn-secondary btn-lg" onClick={onUndo}>
-              <Undo2 size={18} />
+              <UndoIcon3D size={20} />
               <span>Undo Last Move</span>
             </button>
           )}
