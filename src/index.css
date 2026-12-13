@@ -598,6 +598,8 @@ html, body {
   border-radius: var(--board-radius);
   padding: var(--gap);
   touch-action: none; /* Prevents mobile browser scrolling while swiping! */
+  -ms-touch-action: none;
+  overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
   outline: none;
@@ -608,7 +610,6 @@ html, body {
     0 16px 36px rgba(0, 0, 0, 0.26),
     0 4px 10px rgba(0, 0, 0, 0.16);
   transition: background-color 300ms ease;
-  overflow: hidden;
 }
 
 /* 4x4 Empty Cell Background Grid - Recessed 3D Wells */
@@ -764,12 +765,11 @@ html, body {
   color: var(--tile-ink);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    inset 0 2px 1px rgba(255, 255, 255, 0.38),
-    inset 1.5px 0 1px rgba(255, 255, 255, 0.14),
-    inset -1.5px 0 1px rgba(0, 0, 0, 0.18),
+    inset 0 2px 0 rgba(255, 255, 255, 0.36),
+    inset 1px 0 0 rgba(255, 255, 255, 0.14),
+    inset -1px 0 0 rgba(0, 0, 0, 0.18),
     inset 0 -5px 0 rgba(0, 0, 0, 0.32),
-    0 6px 12px rgba(0, 0, 0, 0.32),
-    0 2px 4px rgba(0, 0, 0, 0.22),
+    0 5px 10px rgba(0, 0, 0, 0.28),
     var(--tile-aura);
   text-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.16);
   line-height: 1;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Direction, PowerupType, Tile } from '../types';
 import { TileView } from './TileView';
 import { useTouchGesture } from '../hooks/useTouchGesture';
@@ -18,7 +18,15 @@ export const Board: React.FC<BoardProps> = ({
   onSwipe,
   onTileClick,
 }) => {
-  const { touchHandlers } = useTouchGesture({ onSwipe });
+  const boardRef = useRef<HTMLDivElement>(null);
+  const isTargeting = activePowerup !== null;
+
+  useTouchGesture({
+    targetRef: boardRef,
+    onSwipe,
+    enabled: !isTargeting,
+  });
+
   const [hoveredValue, setHoveredValue] = useState<number | null>(null);
 
   useEffect(() => {
@@ -32,14 +40,13 @@ export const Board: React.FC<BoardProps> = ({
 
   // Maintain monotonic DOM ordering by persistent tile.id so CSS transitions never cancel
   const sortedTiles = [...tiles].sort((a, b) => a.id - b.id);
-  const isTargeting = activePowerup !== null;
 
   return (
     <div
+      ref={boardRef}
       className={`board-container ${isTargeting ? 'board-targeting' : ''} ${
         activePowerup === 'REMOVE' ? 'board-targeting-remove' : ''
       }`}
-      {...(isTargeting ? {} : touchHandlers)}
       tabIndex={0}
       role="region"
       aria-label="2048 Game Board"

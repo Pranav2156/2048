@@ -29,6 +29,16 @@ class SoundManager {
     return this.isMuted;
   }
 
+  public unlock() {
+    if (this.isMuted) return;
+    if (this.ctx && this.ctx.state === 'running') return;
+    try {
+      this.initCtx();
+    } catch {
+      // Ignore audio unlock errors safely
+    }
+  }
+
   public playMove() {
     if (this.isMuted) return;
     try {
