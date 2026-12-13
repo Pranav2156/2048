@@ -9,14 +9,33 @@ export interface MilestoneRewards {
   removeEarned: number;
 }
 
+export interface MergeEvent {
+  touchMs: number;
+  targetId: number;
+  absorbedId: number;
+  mergedValue: number;
+}
+
 export interface MoveOutcome {
   moved: boolean;
   slidingTiles: Tile[];
   mergedTiles: Tile[];
+  mergeEvents: MergeEvent[];
+  spawnedTile: Tile | null;
   scoreGained: number;
   nextId: number;
   has2048: boolean;
   rewards: MilestoneRewards;
+}
+
+/**
+ * Exact millisecond along our 115ms cubic-bezier(0.32, 0.08, 0.24, 1) slide
+ * where merging tiles visually touch & overlap cleanly, firing droplet fusion instantaneously.
+ */
+export function getMergeTouchMs(pairDistance: number): number {
+  if (pairDistance <= 1) return 58;
+  if (pairDistance === 2) return 70;
+  return 78;
 }
 
 /**
@@ -125,6 +144,7 @@ export function executeMove(
 
   const slidingResult: Tile[] = [];
   const mergedResult: Tile[] = [];
+  const mergeEvents: MergeEvent[] = [];
 
   const isHorizontal = direction === 'LEFT' || direction === 'RIGHT';
   const isForward = direction === 'RIGHT' || direction === 'DOWN';
@@ -155,6 +175,10 @@ export function executeMove(
         const targetRow = isHorizontal ? primary : targetSecondary;
         const targetCol = isHorizontal ? targetSecondary : primary;
 
+        const distCurrent = Math.abs(current.row - targetRow) + Math.abs(current.col - targetCol);
+        const distNext = Math.abs(next.row - targetRow) + Math.abs(next.col - targetCol);
+        const pairDistance = Math.max(distCurrent, distNext);
+
         const mergedValue = current.value * 2;
         scoreGained += mergedValue;
         moved = true;
@@ -172,6 +196,7 @@ export function executeMove(
           col: targetCol,
           isNew: false,
           isMerged: false,
+          absorbed: false,
           impactDir: undefined,
         });
 
@@ -180,6 +205,7 @@ export function executeMove(
           row: targetRow,
           col: targetCol,
           deleted: true,
+          absorbed: false,
           isNew: false,
           isMerged: false,
           impactDir: undefined,
@@ -193,7 +219,15 @@ export function executeMove(
           value: mergedValue,
           isMerged: true,
           isNew: false,
+          absorbed: false,
           impactDir: undefined,
+        });
+
+        mergeEvents.push({
+          touchMs: getMergeTouchMs(pairDistance),
+          targetId: current.id,
+          absorbedId: next.id,
+          mergedValue,
         });
 
         i++;
@@ -248,6 +282,8 @@ export function executeMove(
       moved: false,
       slidingTiles: currentTiles,
       mergedTiles: currentTiles,
+      mergeEvents: [],
+      spawnedTile: null,
       scoreGained: 0,
       nextId: initialNextId,
       has2048: false,
@@ -269,6 +305,8 @@ export function executeMove(
     moved: true,
     slidingTiles: slidingResult,
     mergedTiles: mergedResult,
+    mergeEvents,
+    spawnedTile: spawnRes.tile,
     scoreGained,
     nextId,
     has2048,
@@ -286,6 +324,7 @@ export function purgeDeletedTiles(tiles: Tile[]): Tile[] {
       ...t,
       isNew: false,
       isMerged: false,
+      absorbed: false,
       impactDir: undefined,
     }));
 }

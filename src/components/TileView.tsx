@@ -27,6 +27,7 @@ export const TileView: React.FC<TileViewProps> = memo(
       isNew,
       isMerged,
       deleted,
+      absorbed,
       removing,
       impactDir,
       impactParity,
@@ -43,7 +44,9 @@ export const TileView: React.FC<TileViewProps> = memo(
     const statusClass = removing
       ? 'tile-removing'
       : deleted
-      ? 'tile-deleted'
+      ? absorbed
+        ? 'tile-deleted tile-absorbed'
+        : 'tile-deleted'
       : isNew
       ? 'tile-new tile-appear'
       : isMerged

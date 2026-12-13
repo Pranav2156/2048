@@ -13,6 +13,7 @@ import {
   canMove,
   executeMove,
   initBoard,
+  MergeEvent,
   MilestoneRewards,
   purgeDeletedTiles,
 } from '../game/board';
@@ -22,7 +23,7 @@ import { fireWinConfetti } from '../utils/confetti';
 const STORAGE_KEY_STATE = '2048_game_state_v1';
 const STORAGE_KEY_BEST = '2048_best_score_v1';
 
-const SLIDE_FALLBACK_MS = 185;
+const SLIDE_FALLBACK_MS = 175;
 const PERSIST_IDLE_MS = 350;
 const REMOVE_DURATION_MS = 150;
 const MAX_UNDO_HISTORY = 10;
@@ -37,6 +38,7 @@ interface PendingMoveState {
   token: number;
   snapshot: GameSnapshot;
   mergedTiles: Tile[];
+  spawnedTile: Tile | null;
   scoreGained: number;
   nextId: number;
   rewards: MilestoneRewards;
@@ -74,6 +76,7 @@ export function useGame() {
   const [isGameOverDismissed, setIsGameOverDismissed] = useState<boolean>(false);
 
   const timerRef = useRef<number | null>(null);
+  const mergeTimersRef = useRef<number[]>([]);
   const noticeTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
 
@@ -87,6 +90,10 @@ export function useGame() {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
+    }
+    if (mergeTimersRef.current.length > 0) {
+      mergeTimersRef.current.forEach((id) => window.clearTimeout(id));
+      mergeTimersRef.current = [];
     }
   }, []);
 
@@ -265,7 +272,46 @@ export function useGame() {
     pendingMoveRef.current = null;
     clearPendingTimer();
 
-    setTiles(pending.mergedTiles);
+    setTiles((prev) => {
+      // Preserve any already-merged tiles untouched so their ongoing dropletMerge never restarts
+      const impactById = new Map<number, Tile>();
+      const mergedFallbackById = new Map<number, Tile>();
+      for (const t of pending.mergedTiles) {
+        if (t.impactDir) impactById.set(t.id, t);
+        if (t.isMerged) mergedFallbackById.set(t.id, t);
+      }
+
+      const settled: Tile[] = [];
+      const seenIds = new Set<number>();
+
+      for (const cur of prev) {
+        if (cur.deleted) continue;
+        seenIds.add(cur.id);
+
+        const impactSrc = impactById.get(cur.id);
+        if (impactSrc) {
+          settled.push(impactSrc);
+          continue;
+        }
+
+        // Fallback if transitionend ran slightly early (e.g. reduced-motion) before merge timer
+        const fallbackMerged = mergedFallbackById.get(cur.id);
+        if (fallbackMerged && !cur.isMerged) {
+          settled.push(fallbackMerged);
+          continue;
+        }
+
+        settled.push(cur);
+      }
+
+      if (pending.spawnedTile && !seenIds.has(pending.spawnedTile.id)) {
+        settled.push(pending.spawnedTile);
+      }
+
+      settled.sort((a, b) => a.id - b.id);
+      return settled;
+    });
+
     setNextId(pending.nextId);
     pushSnapshot(pending.snapshot);
 
@@ -392,6 +438,7 @@ export function useGame() {
         token,
         snapshot,
         mergedTiles: finalMergedTiles,
+        spawnedTile: outcome.spawnedTile,
         scoreGained: outcome.scoreGained,
         nextId: outcome.nextId,
         rewards: outcome.rewards,
@@ -401,6 +448,48 @@ export function useGame() {
 
       // Phase 1: ONLY update Board tiles! Header & PowerupBar stay skipped until Phase 2.
       setTiles(outcome.slidingTiles);
+
+      // Schedule instant droplet fusion right at contact (58/70/78ms along 115ms slide)
+      // while leaving non-merging sibling slides completely untouched!
+      if (outcome.mergeEvents.length > 0) {
+        const byTouchTime = new Map<number, MergeEvent[]>();
+        for (const ev of outcome.mergeEvents) {
+          const list = byTouchTime.get(ev.touchMs) || [];
+          list.push(ev);
+          byTouchTime.set(ev.touchMs, list);
+        }
+
+        for (const [touchMs, batch] of byTouchTime.entries()) {
+          const mergeTimer = window.setTimeout(() => {
+            if (pendingMoveRef.current?.token !== token) return;
+            const targetUpdates = new Map(batch.map((b) => [b.targetId, b.mergedValue]));
+            const absorbedIds = new Set(batch.map((b) => b.absorbedId));
+
+            setTiles((prev) =>
+              prev.map((t) => {
+                const mergedVal = targetUpdates.get(t.id);
+                if (mergedVal !== undefined) {
+                  return {
+                    ...t,
+                    value: mergedVal,
+                    isMerged: true,
+                    isNew: false,
+                  };
+                }
+                if (absorbedIds.has(t.id)) {
+                  return {
+                    ...t,
+                    absorbed: true,
+                  };
+                }
+                return t;
+              })
+            );
+          }, touchMs);
+
+          mergeTimersRef.current.push(mergeTimer);
+        }
+      }
 
       // Fallback timer guarantees Phase 2 runs cleanly even if transitions are disabled
       timerRef.current = window.setTimeout(() => {
