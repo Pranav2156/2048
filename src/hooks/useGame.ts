@@ -22,7 +22,8 @@ import { fireWinConfetti } from '../utils/confetti';
 const STORAGE_KEY_STATE = '2048_game_state_v1';
 const STORAGE_KEY_BEST = '2048_best_score_v1';
 
-const SLIDE_FALLBACK_MS = 165;
+const SLIDE_FALLBACK_MS = 185;
+const PERSIST_IDLE_MS = 350;
 const REMOVE_DURATION_MS = 150;
 const MAX_UNDO_HISTORY = 10;
 
@@ -182,7 +183,7 @@ export function useGame() {
     powerups,
   };
 
-  // Defer localStorage serialization strictly outside active slide frames and blocked bumps
+  // Idle-debounce localStorage persistence so JSON serialization never hitches active animations
   useEffect(() => {
     if (skipNextPersistRef.current) {
       skipNextPersistRef.current = false;
@@ -191,18 +192,23 @@ export function useGame() {
     if (tiles.length === 0 || pendingMoveRef.current !== null || removePendingTilesRef.current !== null) {
       return;
     }
-    const cleanTiles = purgeDeletedTiles(tiles);
-    localStorage.setItem(
-      STORAGE_KEY_STATE,
-      JSON.stringify({
-        tiles: cleanTiles,
-        score,
-        status,
-        wonAcknowledged,
-        nextId,
-        powerups,
-      })
-    );
+    const persistTimer = window.setTimeout(() => {
+      if (pendingMoveRef.current !== null || removePendingTilesRef.current !== null) return;
+      const cleanTiles = purgeDeletedTiles(tiles);
+      localStorage.setItem(
+        STORAGE_KEY_STATE,
+        JSON.stringify({
+          tiles: cleanTiles,
+          score,
+          status,
+          wonAcknowledged,
+          nextId,
+          powerups,
+        })
+      );
+    }, PERSIST_IDLE_MS);
+
+    return () => window.clearTimeout(persistTimer);
   }, [tiles, score, status, wonAcknowledged, nextId, powerups]);
 
   useEffect(() => {

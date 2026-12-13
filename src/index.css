@@ -621,6 +621,7 @@ html, body {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  touch-action: none;
 }
 
 .grid-cell {
@@ -661,10 +662,11 @@ html, body {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  touch-action: none;
   contain: layout style;
 }
 
-/* Core Tile Element - Native play2048.co Lockstep GPU Compositor Glide */
+/* Core Tile Element - Silky Velvety 60/120Hz GPU Compositor Glide */
 .tile {
   position: absolute;
   top: 0;
@@ -676,11 +678,12 @@ html, body {
   align-items: center;
   justify-content: center;
   user-select: none;
+  touch-action: none;
   font-weight: 800;
   z-index: 10;
   --tile-aura: 0 0 0 transparent;
   background-color: transparent;
-  transition: transform 105ms ease-in-out;
+  transition: transform 120ms cubic-bezier(0.38, 0, 0.32, 1);
   will-change: transform;
   backface-visibility: hidden;
 }
@@ -855,23 +858,23 @@ html, body {
 }
 
 /* Edge & Non-Merging Collision Impact Squash/Recoil Animations (0/1 parity pairs replay reliably) */
-@keyframes tileImpactLeft0  { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(-4px, 0, 0) scale(0.95, 1.03); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
-@keyframes tileImpactLeft1  { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(-4px, 0, 0) scale(0.95, 1.03); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
-@keyframes tileImpactRight0 { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(4px, 0, 0) scale(0.95, 1.03); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
-@keyframes tileImpactRight1 { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(4px, 0, 0) scale(0.95, 1.03); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
-@keyframes tileImpactUp0    { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(0, -4px, 0) scale(1.03, 0.95); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
-@keyframes tileImpactUp1    { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(0, -4px, 0) scale(1.03, 0.95); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
-@keyframes tileImpactDown0  { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(0, 4px, 0) scale(1.03, 0.95); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
-@keyframes tileImpactDown1  { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(0, 4px, 0) scale(1.03, 0.95); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactLeft0  { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(-3px, 0, 0) scale(0.96, 1.02); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactLeft1  { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(-3px, 0, 0) scale(0.96, 1.02); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactRight0 { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(3px, 0, 0) scale(0.96, 1.02); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactRight1 { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(3px, 0, 0) scale(0.96, 1.02); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactUp0    { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(0, -3px, 0) scale(1.02, 0.96); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactUp1    { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(0, -3px, 0) scale(1.02, 0.96); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactDown0  { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(0, 3px, 0) scale(1.02, 0.96); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactDown1  { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(0, 3px, 0) scale(1.02, 0.96); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
 
-.tile.tile-impact-LEFT-0  .tile-inner { animation: tileImpactLeft0  130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
-.tile.tile-impact-LEFT-1  .tile-inner { animation: tileImpactLeft1  130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
-.tile.tile-impact-RIGHT-0 .tile-inner { animation: tileImpactRight0 130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
-.tile.tile-impact-RIGHT-1 .tile-inner { animation: tileImpactRight1 130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
-.tile.tile-impact-UP-0    .tile-inner { animation: tileImpactUp0    130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
-.tile.tile-impact-UP-1    .tile-inner { animation: tileImpactUp1    130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
-.tile.tile-impact-DOWN-0  .tile-inner { animation: tileImpactDown0  130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
-.tile.tile-impact-DOWN-1  .tile-inner { animation: tileImpactDown1  130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+.tile.tile-impact-LEFT-0  .tile-inner { animation: tileImpactLeft0  115ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tile.tile-impact-LEFT-1  .tile-inner { animation: tileImpactLeft1  115ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tile.tile-impact-RIGHT-0 .tile-inner { animation: tileImpactRight0 115ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tile.tile-impact-RIGHT-1 .tile-inner { animation: tileImpactRight1 115ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tile.tile-impact-UP-0    .tile-inner { animation: tileImpactUp0    115ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tile.tile-impact-UP-1    .tile-inner { animation: tileImpactUp1    115ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tile.tile-impact-DOWN-0  .tile-inner { animation: tileImpactDown0  115ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tile.tile-impact-DOWN-1  .tile-inner { animation: tileImpactDown1  115ms cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* Dynamic Font Sizes for Large Digits */
 .tile-font-lg {
@@ -1120,6 +1123,37 @@ html, body {
   font-size: 0.88rem;
   opacity: 0.8;
   margin-top: -6px;
+}
+
+.theme-filter-tabs {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.theme-filter-pill {
+  flex: 1;
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  background-color: rgba(127, 127, 127, 0.08);
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.theme-filter-pill:hover {
+  background-color: rgba(127, 127, 127, 0.16);
+}
+
+.theme-filter-pill.active {
+  background-color: var(--btn-bg);
+  color: var(--btn-text);
+  border-color: transparent;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
 }
 
 .theme-grid {

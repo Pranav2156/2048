@@ -28,12 +28,22 @@ export type ThemeId =
   | 'matcha'
   | 'sunset'
   | 'coffee'
-  | 'synthwave';
+  | 'synthwave'
+  | 'midnight'
+  | 'sakura'
+  | 'ocean'
+  | 'volcano'
+  | 'royal'
+  | 'gameboy'
+  | 'honey'
+  | 'lavender'
+  | 'monochrome';
 
 export interface ThemeConfig {
   id: ThemeId;
   name: string;
   subtitle: string;
+  category: 'light' | 'dark';
   previewColors: [string, string, string, string]; // 4 colors for swatch preview
   variables: Record<string, string>;
 }

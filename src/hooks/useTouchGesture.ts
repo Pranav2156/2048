@@ -1,5 +1,4 @@
 import { useEffect, useRef, RefObject } from 'react';
-import { flushSync } from 'react-dom';
 import { Direction } from '../types';
 import { sound } from '../utils/sound';
 
@@ -28,8 +27,7 @@ export function useTouchGesture({
     const el = targetRef.current;
     if (!el) return;
 
-    let touchStart: { x: number; y: number } | null = null;
-    let mouseStart: { x: number; y: number } | null = null;
+    let activePointer: { id: number; x: number; y: number } | null = null;
 
     const dispatchSwipe = (dx: number, dy: number) => {
       const dir: Direction =
@@ -41,108 +39,71 @@ export function useTouchGesture({
           ? 'DOWN'
           : 'UP';
 
-      flushSync(() => {
-        onSwipeRef.current(dir);
-      });
+      onSwipeRef.current(dir);
     };
 
-    const handleTouchStart = (e: TouchEvent) => {
-      if (!enabledRef.current || e.touches.length !== 1) return;
-      if (e.cancelable) e.preventDefault();
-
-      const touch = e.touches[0];
-      touchStart = { x: touch.clientX, y: touch.clientY };
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
+    // Passive Pointer Events + CSS touch-action: none never block the GPU compositor thread!
+    const handlePointerDown = (e: PointerEvent) => {
       if (!enabledRef.current) return;
-      if (e.cancelable) e.preventDefault();
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-      if (!touchStart || e.touches.length !== 1) return;
+      activePointer = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+      };
+    };
 
-      const touch = e.touches[0];
-      const dx = touch.clientX - touchStart.x;
-      const dy = touch.clientY - touchStart.y;
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!enabledRef.current || !activePointer || e.pointerId !== activePointer.id) {
+        return;
+      }
+
+      const dx = e.clientX - activePointer.x;
+      const dy = e.clientY - activePointer.y;
 
       if (Math.max(Math.abs(dx), Math.abs(dy)) >= thresholdRef.current) {
-        touchStart = null;
+        activePointer = null;
         dispatchSwipe(dx, dy);
       }
     };
 
-    const handleTouchEnd = (e: TouchEvent) => {
-      // Unlock WebAudio cleanly inside discrete touchend user activation (Safari/Chrome compliant)
+    const handlePointerUp = (e: PointerEvent) => {
+      // Unlock WebAudio inside discrete pointerup user activation (compliant across mobile Safari/Chrome)
       sound.unlock();
 
-      if (!enabledRef.current || !touchStart || e.changedTouches.length === 0) {
-        touchStart = null;
+      if (!enabledRef.current || !activePointer || e.pointerId !== activePointer.id) {
+        if (activePointer && e.pointerId === activePointer.id) {
+          activePointer = null;
+        }
         return;
       }
 
-      const touch = e.changedTouches[0];
-      const dx = touch.clientX - touchStart.x;
-      const dy = touch.clientY - touchStart.y;
-      touchStart = null;
+      const dx = e.clientX - activePointer.x;
+      const dy = e.clientY - activePointer.y;
+      activePointer = null;
 
       if (Math.max(Math.abs(dx), Math.abs(dy)) >= thresholdRef.current) {
         dispatchSwipe(dx, dy);
       }
     };
 
-    const handleTouchCancel = () => {
-      touchStart = null;
-    };
-
-    const handleMouseDown = (e: MouseEvent) => {
-      if (!enabledRef.current || e.button !== 0) return;
-      mouseStart = { x: e.clientX, y: e.clientY };
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!enabledRef.current || !mouseStart) return;
-      if (e.buttons !== 1) {
-        mouseStart = null;
-        return;
-      }
-
-      const dx = e.clientX - mouseStart.x;
-      const dy = e.clientY - mouseStart.y;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) >= thresholdRef.current) {
-        mouseStart = null;
-        dispatchSwipe(dx, dy);
+    const handlePointerCancel = (e: PointerEvent) => {
+      if (activePointer && e.pointerId === activePointer.id) {
+        activePointer = null;
       }
     };
 
-    const handleMouseUp = (e: MouseEvent) => {
-      if (!enabledRef.current || !mouseStart) {
-        mouseStart = null;
-        return;
-      }
-      const dx = e.clientX - mouseStart.x;
-      const dy = e.clientY - mouseStart.y;
-      mouseStart = null;
-
-      if (Math.max(Math.abs(dx), Math.abs(dy)) >= thresholdRef.current) {
-        dispatchSwipe(dx, dy);
-      }
-    };
-
-    el.addEventListener('touchstart', handleTouchStart, { passive: false });
-    el.addEventListener('touchmove', handleTouchMove, { passive: false });
-    el.addEventListener('touchend', handleTouchEnd, { passive: false });
-    el.addEventListener('touchcancel', handleTouchCancel, { passive: true });
-    el.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    el.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerup', handlePointerUp, { passive: true });
+    window.addEventListener('pointercancel', handlePointerCancel, { passive: true });
 
     return () => {
-      el.removeEventListener('touchstart', handleTouchStart);
-      el.removeEventListener('touchmove', handleTouchMove);
-      el.removeEventListener('touchend', handleTouchEnd);
-      el.removeEventListener('touchcancel', handleTouchCancel);
-      el.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      el.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
     };
   }, [targetRef]);
 }

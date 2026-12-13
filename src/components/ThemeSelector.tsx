@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { PaletteIcon3D, CheckIcon3D, CloseIcon3D } from './Icons3D';
 import { THEMES } from '../themes/themes';
 import { ThemeId } from '../types';
@@ -10,6 +10,8 @@ interface ThemeSelectorProps {
   onClose: () => void;
 }
 
+type ThemeFilter = 'all' | 'light' | 'dark';
+
 export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
   currentTheme,
   onSelectTheme,
@@ -17,6 +19,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
   onClose,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
+  const [filter, setFilter] = useState<ThemeFilter>('all');
 
   // Close on Escape or click outside
   useEffect(() => {
@@ -42,7 +45,11 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
 
   if (!isOpen) return null;
 
-  const themesList = Object.values(THEMES);
+  const allThemes = Object.values(THEMES);
+  const lightCount = allThemes.filter((t) => t.category === 'light').length;
+  const darkCount = allThemes.filter((t) => t.category === 'dark').length;
+  const filteredThemes =
+    filter === 'all' ? allThemes : allThemes.filter((t) => t.category === filter);
 
   return (
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="theme-modal-title">
@@ -58,11 +65,41 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
         </div>
 
         <p className="theme-modal-desc">
-          Choose your favorite visual vibe. Colors adapt across the tiles, board, and glow effects.
+          Pick from {allThemes.length} handcrafted palettes. Colors adapt across every 3D tile, board well, and glow.
         </p>
 
+        <div className="theme-filter-tabs" role="tablist" aria-label="Filter themes">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'all'}
+            className={`theme-filter-pill ${filter === 'all' ? 'active' : ''}`}
+            onClick={() => setFilter('all')}
+          >
+            All ({allThemes.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'light'}
+            className={`theme-filter-pill ${filter === 'light' ? 'active' : ''}`}
+            onClick={() => setFilter('light')}
+          >
+            Light ({lightCount})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'dark'}
+            className={`theme-filter-pill ${filter === 'dark' ? 'active' : ''}`}
+            onClick={() => setFilter('dark')}
+          >
+            Dark ({darkCount})
+          </button>
+        </div>
+
         <div className="theme-grid">
-          {themesList.map((theme) => {
+          {filteredThemes.map((theme) => {
             const isSelected = theme.id === currentTheme;
 
             return (
