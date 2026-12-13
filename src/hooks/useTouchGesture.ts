@@ -14,7 +14,7 @@ export function useTouchGesture({
   targetRef,
   onSwipe,
   enabled = true,
-  threshold = 15,
+  threshold = 10,
 }: TouchGestureOptions) {
   const onSwipeRef = useRef(onSwipe);
   const enabledRef = useRef(enabled);
@@ -41,7 +41,6 @@ export function useTouchGesture({
           ? 'DOWN'
           : 'UP';
 
-      // Commit synchronously via flushSync (matches keydown/click DiscreteEventPriority)
       flushSync(() => {
         onSwipeRef.current(dir);
       });
@@ -49,10 +48,7 @@ export function useTouchGesture({
 
     const handleTouchStart = (e: TouchEvent) => {
       if (!enabledRef.current || e.touches.length !== 1) return;
-      // Prevent browser scroll/zoom/back-swipe arbitration cleanly on non-passive listener
       if (e.cancelable) e.preventDefault();
-      // Unlock WebAudio cleanly before slide starts so audio never hitches mid-animation
-      sound.unlock();
 
       const touch = e.touches[0];
       touchStart = { x: touch.clientX, y: touch.clientY };
@@ -75,6 +71,9 @@ export function useTouchGesture({
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
+      // Unlock WebAudio cleanly inside discrete touchend user activation (Safari/Chrome compliant)
+      sound.unlock();
+
       if (!enabledRef.current || !touchStart || e.changedTouches.length === 0) {
         touchStart = null;
         return;

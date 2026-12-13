@@ -39,11 +39,24 @@ class SoundManager {
     }
   }
 
-  public playMove() {
-    if (this.isMuted) return;
-    try {
+  private ensureReadyForMove(allowCreate = false): boolean {
+    if (this.isMuted) return false;
+    if (!this.ctx && allowCreate) {
       this.initCtx();
-      if (!this.ctx) return;
+    }
+    if (!this.ctx) return false;
+    if (this.ctx.state === 'suspended') {
+      if (allowCreate) {
+        this.ctx.resume();
+      }
+      return false;
+    }
+    return this.ctx.state === 'running';
+  }
+
+  public playMove(allowCreate = true) {
+    try {
+      if (!this.ensureReadyForMove(allowCreate) || !this.ctx) return;
 
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -65,11 +78,9 @@ class SoundManager {
     }
   }
 
-  public playMerge(value: number) {
-    if (this.isMuted) return;
+  public playMerge(value: number, allowCreate = true) {
     try {
-      this.initCtx();
-      if (!this.ctx) return;
+      if (!this.ensureReadyForMove(allowCreate) || !this.ctx) return;
 
       // Pitch scales with the value of the tile
       const baseFreq = 260 + Math.min(Math.log2(value) * 65, 800);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, memo } from 'react';
 import {
   PaletteIcon3D,
   VolumeOnIcon3D,
@@ -21,7 +21,7 @@ interface HeaderProps {
   onRestart: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({
+export const Header: React.FC<HeaderProps> = memo(({
   score,
   bestScore,
   scorePopups,
@@ -110,4 +110,6 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
     </header>
   );
-};
+});
+
+Header.displayName = 'Header';

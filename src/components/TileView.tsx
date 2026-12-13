@@ -19,7 +19,18 @@ export const TileView: React.FC<TileViewProps> = memo(
     onSelect,
     onHover,
   }) => {
-    const { id, value, row, col, isNew, isMerged, deleted, removing } = tile;
+    const {
+      id,
+      value,
+      row,
+      col,
+      isNew,
+      isMerged,
+      deleted,
+      removing,
+      impactDir,
+      impactParity,
+    } = tile;
 
     const valueClass = value <= 2048 ? `tile-${value}` : 'tile-super';
 
@@ -37,6 +48,8 @@ export const TileView: React.FC<TileViewProps> = memo(
       ? 'tile-new tile-appear'
       : isMerged
       ? 'tile-merged tile-pop'
+      : impactDir
+      ? `tile-impact-${impactDir}-${impactParity ?? 0}`
       : '';
 
     const interactiveClass = isInteractive ? 'tile-interactive' : '';

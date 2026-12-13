@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useGame } from './hooks/useGame';
 import { useKeyboard } from './hooks/useKeyboard';
 import { Header } from './components/Header';
@@ -42,6 +42,7 @@ export const App: React.FC = () => {
     showGameOverModal,
     isGameOverRescuing,
     move,
+    handleSlideEnd,
     undo,
     togglePowerup,
     cancelPowerup,
@@ -74,6 +75,8 @@ export const App: React.FC = () => {
   });
 
   const hasBoardPowerup = powerups.swap > 0 || powerups.remove > 0;
+  const openThemeModal = useCallback(() => setIsThemeOpen(true), []);
+  const openHelpModal = useCallback(() => setIsHelpOpen(true), []);
 
   return (
     <div className="game-wrapper" data-theme={themeId}>
@@ -84,8 +87,8 @@ export const App: React.FC = () => {
           bestScore={bestScore}
           scorePopups={scorePopups}
           currentTheme={themeId}
-          onOpenTheme={() => setIsThemeOpen(true)}
-          onOpenHelp={() => setIsHelpOpen(true)}
+          onOpenTheme={openThemeModal}
+          onOpenHelp={openHelpModal}
           onRestart={restart}
         />
 
@@ -113,6 +116,7 @@ export const App: React.FC = () => {
             activePowerup={activePowerup}
             swapFirstTileId={swapFirstTileId}
             onSwipe={move}
+            onSlideEnd={handleSlideEnd}
             onTileClick={handleTileClick}
           />
 

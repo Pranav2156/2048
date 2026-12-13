@@ -143,6 +143,10 @@ export function executeMove(
     let targetSecondary = isForward ? BOARD_SIZE - 1 : 0;
     const step = isForward ? -1 : 1;
 
+    // Track last stationary/non-merged tile ahead so if an incoming tile collides into it,
+    // both receive a physical impact bounce reaction.
+    let lineHadMotion = false;
+
     for (let i = 0; i < lineTiles.length; i++) {
       const current = lineTiles[i];
       const next = lineTiles[i + 1];
@@ -154,6 +158,7 @@ export function executeMove(
         const mergedValue = current.value * 2;
         scoreGained += mergedValue;
         moved = true;
+        lineHadMotion = true;
 
         if (mergedValue === 2048) has2048 = true;
         if (mergedValue === 128) undoEarned++;
@@ -167,6 +172,7 @@ export function executeMove(
           col: targetCol,
           isNew: false,
           isMerged: false,
+          impactDir: undefined,
         });
 
         slidingResult.push({
@@ -176,6 +182,7 @@ export function executeMove(
           deleted: true,
           isNew: false,
           isMerged: false,
+          impactDir: undefined,
         });
 
         // Phase 2: survivor upgrades cleanly to mergedValue & triggers droplet merge
@@ -186,6 +193,7 @@ export function executeMove(
           value: mergedValue,
           isMerged: true,
           isNew: false,
+          impactDir: undefined,
         });
 
         i++;
@@ -193,21 +201,42 @@ export function executeMove(
       } else {
         const targetRow = isHorizontal ? primary : targetSecondary;
         const targetCol = isHorizontal ? targetSecondary : primary;
+        const didTileMove = current.row !== targetRow || current.col !== targetCol;
 
-        if (current.row !== targetRow || current.col !== targetCol) {
+        if (didTileMove) {
           moved = true;
+          lineHadMotion = true;
         }
 
-        const movedTile: Tile = {
+        // Sliding tile hits board edge or blocking tile -> impact bounce in swipe direction!
+        // Stationary lead tile at edge doesn't bounce unless a moving tile hits it (handled below).
+        const slidingTile: Tile = {
           ...current,
           row: targetRow,
           col: targetCol,
           isNew: false,
           isMerged: false,
+          impactDir: undefined,
         };
 
-        slidingResult.push(movedTile);
-        mergedResult.push(movedTile);
+        const settledTile: Tile = {
+          ...slidingTile,
+          impactDir: didTileMove ? direction : undefined,
+        };
+
+        // Mark preceding stationary non-merged tile ahead if this moving tile collided into it
+        if (didTileMove && mergedResult.length > 0 && lineHadMotion) {
+          const prevTile = mergedResult[mergedResult.length - 1];
+          const isSameLineAhead = isHorizontal
+            ? prevTile.row === targetRow && Math.abs(prevTile.col - targetCol) === 1
+            : prevTile.col === targetCol && Math.abs(prevTile.row - targetRow) === 1;
+          if (isSameLineAhead && !prevTile.isMerged && !prevTile.impactDir) {
+            prevTile.impactDir = direction;
+          }
+        }
+
+        slidingResult.push(slidingTile);
+        mergedResult.push(settledTile);
 
         targetSecondary += step;
       }
@@ -257,6 +286,7 @@ export function purgeDeletedTiles(tiles: Tile[]): Tile[] {
       ...t,
       isNew: false,
       isMerged: false,
+      impactDir: undefined,
     }));
 }
 

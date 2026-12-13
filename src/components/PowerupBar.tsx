@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { PowerupCounts, PowerupType } from '../types';
 import { UndoIcon3D, SwapIcon3D, RemoveTilesIcon3D, CloseIcon3D } from './Icons3D';
 
@@ -28,7 +28,7 @@ const ChargePips: React.FC<{ count: number }> = ({ count }) => (
   </span>
 );
 
-export const PowerupBar: React.FC<PowerupBarProps> = ({
+export const PowerupBar: React.FC<PowerupBarProps> = memo(({
   powerups,
   activePowerup,
   canUndo,
@@ -164,4 +164,6 @@ export const PowerupBar: React.FC<PowerupBarProps> = ({
       )}
     </div>
   );
-};
+});
+
+PowerupBar.displayName = 'PowerupBar';

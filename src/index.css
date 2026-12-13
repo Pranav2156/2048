@@ -854,6 +854,25 @@ html, body {
   animation: tileRemovePop 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
+/* Edge & Non-Merging Collision Impact Squash/Recoil Animations (0/1 parity pairs replay reliably) */
+@keyframes tileImpactLeft0  { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(-4px, 0, 0) scale(0.95, 1.03); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactLeft1  { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(-4px, 0, 0) scale(0.95, 1.03); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactRight0 { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(4px, 0, 0) scale(0.95, 1.03); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactRight1 { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(4px, 0, 0) scale(0.95, 1.03); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactUp0    { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(0, -4px, 0) scale(1.03, 0.95); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactUp1    { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(0, -4px, 0) scale(1.03, 0.95); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactDown0  { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(0, 4px, 0) scale(1.03, 0.95); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tileImpactDown1  { 0% { transform: translate3d(0, 0, 0) scale(1); } 36% { transform: translate3d(0, 4px, 0) scale(1.03, 0.95); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+
+.tile.tile-impact-LEFT-0  .tile-inner { animation: tileImpactLeft0  130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+.tile.tile-impact-LEFT-1  .tile-inner { animation: tileImpactLeft1  130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+.tile.tile-impact-RIGHT-0 .tile-inner { animation: tileImpactRight0 130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+.tile.tile-impact-RIGHT-1 .tile-inner { animation: tileImpactRight1 130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+.tile.tile-impact-UP-0    .tile-inner { animation: tileImpactUp0    130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+.tile.tile-impact-UP-1    .tile-inner { animation: tileImpactUp1    130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+.tile.tile-impact-DOWN-0  .tile-inner { animation: tileImpactDown0  130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+.tile.tile-impact-DOWN-1  .tile-inner { animation: tileImpactDown1  130ms cubic-bezier(0.2, 0.8, 0.4, 1); }
+
 /* Dynamic Font Sizes for Large Digits */
 .tile-font-lg {
   font-size: calc(var(--cell-size) * 0.46);
