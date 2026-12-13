@@ -45,17 +45,20 @@ export function useTouchGesture({
           ? 'DOWN'
           : 'UP';
 
-      // Defer 0ms outside touch handler so browser touch compositor finishes immediately,
-      // then commit synchronously via flushSync identically to keyboard/button inputs.
-      window.setTimeout(() => {
-        flushSync(() => {
-          onSwipeRef.current(dir);
-        });
-      }, 0);
+      // Commit synchronously right inside the gesture event (no setTimeout timer deferral,
+      // which mobile browsers throttle during active touches) so transitions align cleanly to vsync.
+      flushSync(() => {
+        onSwipeRef.current(dir);
+      });
     };
 
     const handleTouchStart = (e: TouchEvent) => {
-      if (!enabledRef.current || e.touches.length !== 1) return;
+      sound.unlock();
+      if (!enabledRef.current) return;
+      if (e.touches.length !== 1) {
+        touchStart = null;
+        return;
+      }
       if (e.cancelable) e.preventDefault();
 
       const t = e.touches[0];

@@ -23,7 +23,10 @@ const STORAGE_KEY_STATE = '2048_game_state_v1';
 const STORAGE_KEY_BEST = '2048_best_score_v1';
 
 const MODAL_REVEAL_DELAY_MS = 235;
-const GHOST_CLEANUP_MS = 340;
+// Delay idle ghost DOM cleanup & persistence well past rapid phone swipe cadence
+// so neither interrupts active touch animations (executeMove purges ghosts per move).
+const GHOST_CLEANUP_MS = 900;
+const PERSIST_IDLE_MS = 1000;
 const REMOVE_DURATION_MS = 150;
 const MAX_UNDO_HISTORY = 10;
 
@@ -32,6 +35,27 @@ const INITIAL_POWERUPS: PowerupCounts = {
   swap: 0,
   remove: 0,
 };
+
+function saveGameState(state: {
+  tiles: Tile[];
+  score: number;
+  status: GameStatus;
+  wonAcknowledged: boolean;
+  nextId: number;
+  powerups: PowerupCounts;
+}): void {
+  localStorage.setItem(
+    STORAGE_KEY_STATE,
+    JSON.stringify({
+      tiles: purgeDeletedTiles(state.tiles),
+      score: state.score,
+      status: state.status,
+      wonAcknowledged: state.wonAcknowledged,
+      nextId: state.nextId,
+      powerups: state.powerups,
+    })
+  );
+}
 
 function sanitizePowerups(raw: unknown): PowerupCounts {
   if (!raw || typeof raw !== 'object') return { ...INITIAL_POWERUPS };
@@ -192,43 +216,31 @@ export function useGame() {
     }
     const persistTimer = window.setTimeout(() => {
       if (removePendingTilesRef.current !== null) return;
-      const cleanTiles = purgeDeletedTiles(tiles);
-      localStorage.setItem(
-        STORAGE_KEY_STATE,
-        JSON.stringify({
-          tiles: cleanTiles,
-          score,
-          status,
-          wonAcknowledged,
-          nextId,
-          powerups,
-        })
-      );
-    }, 350);
+      saveGameState({ tiles, score, status, wonAcknowledged, nextId, powerups });
+    }, PERSIST_IDLE_MS);
 
     return () => window.clearTimeout(persistTimer);
   }, [tiles, score, status, wonAcknowledged, nextId, powerups]);
 
   useEffect(() => {
-    const handleUnload = () => {
+    const flushState = () => {
       const s = latestStateRef.current;
       const resolvedTiles = removePendingTilesRef.current || s.tiles;
       if (resolvedTiles.length === 0) return;
 
-      localStorage.setItem(
-        STORAGE_KEY_STATE,
-        JSON.stringify({
-          tiles: purgeDeletedTiles(resolvedTiles),
-          score: s.score,
-          status: s.status,
-          wonAcknowledged: s.wonAcknowledged,
-          nextId: s.nextId,
-          powerups: s.powerups,
-        })
-      );
+      saveGameState({ ...s, tiles: resolvedTiles });
     };
-    window.addEventListener('beforeunload', handleUnload);
-    return () => window.removeEventListener('beforeunload', handleUnload);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushState();
+    };
+    window.addEventListener('beforeunload', flushState);
+    window.addEventListener('pagehide', flushState);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('beforeunload', flushState);
+      window.removeEventListener('pagehide', flushState);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   useEffect(() => {
