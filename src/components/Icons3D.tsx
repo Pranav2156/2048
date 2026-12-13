@@ -620,3 +620,91 @@ export const SmartphoneIcon3D: React.FC<Icon3DProps> = ({ size = 18, className =
     </svg>
   );
 };
+
+/**
+ * 3D Dual Opposing Swap Arrows Icon (256 Tile Power-Up)
+ */
+export const SwapIcon3D: React.FC<Icon3DProps> = ({ size = 19, className = '' }) => {
+  const id = useId();
+  const topArrow =
+    'M4.2 8.2c0-.66.54-1.2 1.2-1.2h9.2V4.7c0-.98 1.15-1.5 1.9-.86l4.3 3.7c.54.46.54 1.3 0 1.76l-4.3 3.7c-.75.64-1.9.12-1.9-.86V9.8H5.4c-.66 0-1.2-.54-1.2-1.2V8.2Z';
+  const bottomArrow =
+    'M19.8 15.8c0 .66-.54 1.2-1.2 1.2H9.4v2.3c0 .98-1.15 1.5-1.9.86l-4.3-3.7c-.54-.46-.54-1.3 0-1.76l4.3-3.7c.75-.64 1.9-.12 1.9.86v2.34h9.2c.66 0 1.2.54 1.2 1.2v.4Z';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`icon-3d ${className}`}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`${id}-top`} x1="4" y1="4" x2="20" y2="12" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#93e2ff" />
+          <stop offset="55%" stopColor="#38bdf8" />
+          <stop offset="100%" stopColor="#0284c7" />
+        </linearGradient>
+        <linearGradient id={`${id}-bot`} x1="4" y1="12" x2="20" y2="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="55%" stopColor="#fbbf24" />
+          <stop offset="100%" stopColor="#d97706" />
+        </linearGradient>
+      </defs>
+      {/* Top 3D Cyan Arrow */}
+      <path transform="translate(0, 1.5)" d={topArrow} fill="#0c4a6e" />
+      <path d={topArrow} fill={`url(#${id}-top)`} stroke="rgba(255,255,255,0.6)" strokeWidth="0.4" />
+      {/* Bottom 3D Amber Arrow */}
+      <path transform="translate(0, 1.5)" d={bottomArrow} fill="#78350f" />
+      <path d={bottomArrow} fill={`url(#${id}-bot)`} stroke="rgba(255,255,255,0.6)" strokeWidth="0.4" />
+    </svg>
+  );
+};
+
+/**
+ * 3D Remove Same-Number Tiles Sweep Icon (512 Tile Power-Up)
+ */
+export const RemoveTilesIcon3D: React.FC<Icon3DProps> = ({ size = 19, className = '' }) => {
+  const id = useId();
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`icon-3d ${className}`}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`${id}-body`} x1="6" y1="6" x2="18" y2="21" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#fda4af" />
+          <stop offset="45%" stopColor="#f43f5e" />
+          <stop offset="100%" stopColor="#be123c" />
+        </linearGradient>
+        <linearGradient id={`${id}-lid`} x1="4" y1="3" x2="20" y2="7" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#fff1f2" />
+          <stop offset="100%" stopColor="#fda4af" />
+        </linearGradient>
+      </defs>
+      {/* Extruded 3D Can Depth */}
+      <path
+        transform="translate(0, 1.6)"
+        d="M6.4 7.8h11.2l-1 11.4c-.1 1.15-1.05 2.05-2.2 2.05H9.6c-1.15 0-2.1-.9-2.2-2.05l-1-11.4Z"
+        fill="#6b0724"
+      />
+      {/* Glossy Ruby Bin Body */}
+      <path
+        d="M6.4 7.8h11.2l-1 11.4c-.1 1.15-1.05 2.05-2.2 2.05H9.6c-1.15 0-2.1-.9-2.2-2.05l-1-11.4Z"
+        fill={`url(#${id}-body)`}
+        stroke="rgba(255,255,255,0.45)"
+        strokeWidth="0.45"
+      />
+      {/* Vertical Slats on Can */}
+      <path d="M10.1 10.6v7.4M13.9 10.6v7.4" stroke="#ffe4e6" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
+      {/* 3D Sculpted Lid + Handle */}
+      <path d="M9.4 4.8V3.8c0-.55.45-1 1-1h3.2c.55 0 1 .45 1 1v1" stroke="#ffe4e6" strokeWidth="1.8" strokeLinecap="round" />
+      <rect x="4.5" y="5.7" width="15" height="2.4" rx="1.2" fill="#881337" />
+      <rect x="4.5" y="4.7" width="15" height="2.4" rx="1.2" fill={`url(#${id}-lid)`} />
+    </svg>
+  );
+};

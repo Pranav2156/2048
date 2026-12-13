@@ -1,5 +1,13 @@
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
 
+export type PowerupType = 'SWAP' | 'REMOVE';
+
+export interface PowerupCounts {
+  undo: number;
+  swap: number;
+  remove: number;
+}
+
 export interface Tile {
   id: number;
   value: number;
@@ -8,8 +16,7 @@ export interface Tile {
   isNew?: boolean;
   isMerged?: boolean;
   deleted?: boolean;
-  absorbed?: boolean; // Visually absorbed at touch instant while keeping DOM stable until move settles
-  moveDistance?: number; // Cells traveled on the current move (0..3)
+  removing?: boolean;
 }
 
 export type ThemeId =

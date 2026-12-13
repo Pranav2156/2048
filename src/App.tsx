@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useGame } from './hooks/useGame';
 import { useKeyboard } from './hooks/useKeyboard';
 import { Header } from './components/Header';
+import { PowerupBar } from './components/PowerupBar';
 import { Board } from './components/Board';
 import { WinModal } from './components/WinModal';
 import { GameOverModal } from './components/GameOverModal';
@@ -30,11 +31,25 @@ export const App: React.FC = () => {
     bestScore,
     status,
     scorePopups,
+    powerups,
+    activePowerup,
+    swapFirstTileId,
+    powerupNotice,
+    unlockedFlash,
     canUndo,
+    canUseSwap,
+    canUseRemove,
+    showGameOverModal,
+    isGameOverRescuing,
     move,
+    undo,
+    togglePowerup,
+    cancelPowerup,
+    handleTileClick,
+    dismissGameOverForPowerup,
+    reopenGameOver,
     continueGame,
     restart,
-    undo,
   } = useGame();
 
   // Apply theme CSS variables
@@ -49,33 +64,57 @@ export const App: React.FC = () => {
     localStorage.setItem(STORAGE_KEY_THEME, themeId);
   }, [themeId]);
 
-  // Keyboard navigation
+  // Keyboard navigation (disabled while targeting tiles for Swap/Remove or inside modals)
   useKeyboard({
     onMove: move,
     onUndo: undo,
     onRestart: restart,
-    enabled: !isThemeOpen && !isHelpOpen,
+    onCancelPowerup: cancelPowerup,
+    enabled: !isThemeOpen && !isHelpOpen && activePowerup === null && !showGameOverModal,
   });
+
+  const hasBoardPowerup = powerups.swap > 0 || powerups.remove > 0;
 
   return (
     <div className="game-wrapper" data-theme={themeId}>
       <div className="game-container">
-        {/* Header with Title, Scores & Actions */}
+        {/* Header with Title, Scores & Global Actions */}
         <Header
           score={score}
           bestScore={bestScore}
           scorePopups={scorePopups}
           currentTheme={themeId}
-          canUndo={canUndo}
           onOpenTheme={() => setIsThemeOpen(true)}
           onOpenHelp={() => setIsHelpOpen(true)}
           onRestart={restart}
+        />
+
+        {/* Milestone Power-Up Bar (Undo @ 128, Swap @ 256, Remove Same # @ 512) */}
+        <PowerupBar
+          powerups={powerups}
+          activePowerup={activePowerup}
+          canUndo={canUndo}
+          canUseSwap={canUseSwap}
+          canUseRemove={canUseRemove}
+          hasFirstSwapTile={swapFirstTileId !== null}
+          powerupNotice={powerupNotice}
+          unlockedFlash={unlockedFlash}
+          isGameOverRescuing={isGameOverRescuing}
           onUndo={undo}
+          onTogglePowerup={togglePowerup}
+          onCancelPowerup={cancelPowerup}
+          onReopenGameOver={reopenGameOver}
         />
 
         {/* The 2048 Board */}
         <main className="board-area">
-          <Board tiles={tiles} onSwipe={move} />
+          <Board
+            tiles={tiles}
+            activePowerup={activePowerup}
+            swapFirstTileId={swapFirstTileId}
+            onSwipe={move}
+            onTileClick={handleTileClick}
+          />
 
           {/* Win Modal: Greet the user when reaching 2048 and ask to continue or restart */}
           {status === 'WON' && (
@@ -87,13 +126,15 @@ export const App: React.FC = () => {
           )}
 
           {/* Game Over Modal */}
-          {status === 'GAME_OVER' && (
+          {showGameOverModal && (
             <GameOverModal
               score={score}
               bestScore={bestScore}
               canUndo={canUndo}
+              hasBoardPowerup={hasBoardPowerup}
               onRestart={restart}
               onUndo={undo}
+              onUsePowerup={dismissGameOverForPowerup}
             />
           )}
         </main>

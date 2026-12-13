@@ -4,7 +4,6 @@ import {
   VolumeOnIcon3D,
   VolumeOffIcon3D,
   HelpIcon3D,
-  UndoIcon3D,
   RestartIcon3D,
 } from './Icons3D';
 import { ScorePopup, ThemeId } from '../types';
@@ -17,11 +16,9 @@ interface HeaderProps {
   bestScore: number;
   scorePopups: ScorePopup[];
   currentTheme: ThemeId;
-  canUndo: boolean;
   onOpenTheme: () => void;
   onOpenHelp: () => void;
   onRestart: () => void;
-  onUndo: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -29,11 +26,9 @@ export const Header: React.FC<HeaderProps> = ({
   bestScore,
   scorePopups,
   currentTheme,
-  canUndo,
   onOpenTheme,
   onOpenHelp,
   onRestart,
-  onUndo,
 }) => {
   const [isMuted, setIsMuted] = useState<boolean>(() => sound.getMuted());
 
@@ -102,17 +97,6 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="actions-group-right">
-          <button
-            className="btn btn-action"
-            onClick={onUndo}
-            disabled={!canUndo}
-            title="Undo last move (Z)"
-            aria-label="Undo last move"
-          >
-            <UndoIcon3D size={19} />
-            <span className="btn-label-desktop">Undo</span>
-          </button>
-
           <button
             className="btn btn-primary"
             onClick={onRestart}

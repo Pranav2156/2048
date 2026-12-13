@@ -1,27 +1,45 @@
-import React from 'react';
-import { Direction, Tile } from '../types';
+import React, { useState, useEffect } from 'react';
+import { Direction, PowerupType, Tile } from '../types';
 import { TileView } from './TileView';
 import { useTouchGesture } from '../hooks/useTouchGesture';
 
 interface BoardProps {
   tiles: Tile[];
+  activePowerup: PowerupType | null;
+  swapFirstTileId: number | null;
   onSwipe: (dir: Direction) => void;
+  onTileClick: (tileId: number) => void;
 }
 
-export const Board: React.FC<BoardProps> = ({ tiles, onSwipe }) => {
+export const Board: React.FC<BoardProps> = ({
+  tiles,
+  activePowerup,
+  swapFirstTileId,
+  onSwipe,
+  onTileClick,
+}) => {
   const { touchHandlers } = useTouchGesture({ onSwipe });
+  const [hoveredValue, setHoveredValue] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (activePowerup !== 'REMOVE') {
+      setHoveredValue(null);
+    }
+  }, [activePowerup]);
 
   // 16 background grid slots
   const backgroundCells = Array.from({ length: 16 }, (_, i) => i);
 
-  // CRITICAL: Always sort tiles by tile.id so React never reorders DOM nodes via insertBefore.
-  // Reordering DOM nodes cancels active CSS transitions, causing tiles to instantly teleport!
+  // Maintain monotonic DOM ordering by persistent tile.id so CSS transitions never cancel
   const sortedTiles = [...tiles].sort((a, b) => a.id - b.id);
+  const isTargeting = activePowerup !== null;
 
   return (
     <div
-      className="board-container"
-      {...touchHandlers}
+      className={`board-container ${isTargeting ? 'board-targeting' : ''} ${
+        activePowerup === 'REMOVE' ? 'board-targeting-remove' : ''
+      }`}
+      {...(isTargeting ? {} : touchHandlers)}
       tabIndex={0}
       role="region"
       aria-label="2048 Game Board"
@@ -35,9 +53,22 @@ export const Board: React.FC<BoardProps> = ({ tiles, onSwipe }) => {
 
       {/* Dynamic Animated Tiles */}
       <div className="tiles-container">
-        {sortedTiles.map((tile) => (
-          <TileView key={tile.id} tile={tile} />
-        ))}
+        {sortedTiles.map((tile) => {
+          const isInteractive = isTargeting && !tile.deleted && !tile.removing;
+          return (
+            <TileView
+              key={tile.id}
+              tile={tile}
+              isInteractive={isInteractive}
+              isSelected={activePowerup === 'SWAP' && tile.id === swapFirstTileId}
+              isMatchHighlighted={
+                activePowerup === 'REMOVE' && hoveredValue !== null && tile.value === hoveredValue
+              }
+              onSelect={onTileClick}
+              onHover={activePowerup === 'REMOVE' ? setHoveredValue : undefined}
+            />
+          );
+        })}
       </div>
     </div>
   );

@@ -396,6 +396,190 @@ html, body {
 }
 
 /* ==========================================================================
+   Milestone Power-Up Bar (Undo @ 128, Swap @ 256, Remove # @ 512)
+   ========================================================================== */
+
+.powerup-bar-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.powerup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.powerup-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px 9px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+  background-color: var(--card-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(0, 0, 0, 0.1) 100%);
+  color: var(--btn-text);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
+    0 4px 10px rgba(0, 0, 0, 0.14);
+  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, box-shadow 150ms ease, opacity 150ms ease, border-color 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.powerup-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
+    0 6px 14px rgba(0, 0, 0, 0.2);
+}
+
+.powerup-btn:hover:not(:disabled) .icon-3d {
+  transform: translateY(-1px) scale(1.08);
+}
+
+.powerup-btn:active:not(:disabled) {
+  transform: translateY(1.5px) scale(0.97);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    0 2px 4px rgba(0, 0, 0, 0.12);
+}
+
+.powerup-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.powerup-btn.active {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
+    0 0 0 2px var(--accent),
+    0 6px 16px rgba(0, 0, 0, 0.24);
+  transform: translateY(-1px);
+}
+
+.powerup-btn.powerup-unlocked {
+  animation: powerupPop 650ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes powerupPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.08); box-shadow: 0 0 20px var(--accent); }
+  100% { transform: scale(1); }
+}
+
+.powerup-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.powerup-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.powerup-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35);
+  transition: background-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+}
+
+.powerup-pip.filled {
+  background-color: var(--accent);
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 6px var(--accent), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transform: scale(1.1);
+}
+
+.powerup-name {
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.powerup-sub {
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.86;
+  line-height: 1.1;
+}
+
+.powerup-banner,
+.powerup-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  animation: fadeIn 150ms ease-out;
+}
+
+.powerup-banner {
+  background-color: var(--card-bg);
+  color: var(--card-num);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.powerup-banner.banner-remove {
+  border-color: #f43f5e;
+}
+
+.powerup-toast {
+  justify-content: center;
+  background-color: rgba(127, 127, 127, 0.14);
+  color: var(--page-text);
+  border: 1px solid rgba(127, 127, 127, 0.24);
+}
+
+.powerup-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.22);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.powerup-cancel-btn:hover {
+  background-color: rgba(0, 0, 0, 0.36);
+}
+
+/* ==========================================================================
    Board & Smooth Tiling System
    ========================================================================== */
 
@@ -450,6 +634,24 @@ html, body {
   transition: background-color 300ms ease;
 }
 
+.board-container.board-targeting {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.24),
+    0 0 0 2.5px var(--accent),
+    0 16px 36px rgba(0, 0, 0, 0.28);
+}
+
+.board-container.board-targeting-remove {
+  border-color: #f43f5e;
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.24),
+    0 0 0 2.5px #f43f5e,
+    0 16px 36px rgba(244, 63, 94, 0.22);
+}
+
 /* Layer for Floating Animated Tiles */
 .tiles-container {
   position: absolute;
@@ -458,9 +660,10 @@ html, body {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  contain: layout style;
 }
 
-/* Core Tile Element - Distance-Aware Physical GPU Glide */
+/* Core Tile Element - Native play2048.co Lockstep GPU Compositor Glide */
 .tile {
   position: absolute;
   top: 0;
@@ -476,8 +679,48 @@ html, body {
   z-index: 10;
   --tile-aura: 0 0 0 transparent;
   background-color: transparent;
-  transition: transform 110ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  transition: transform 105ms ease-in-out;
   will-change: transform;
+  backface-visibility: hidden;
+}
+
+.tile.tile-interactive {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tile.tile-interactive:hover {
+  z-index: 30;
+}
+
+.tile.tile-interactive:hover .tile-inner {
+  transform: scale(1.05);
+}
+
+.tile.tile-selected {
+  z-index: 35;
+}
+
+.tile.tile-selected .tile-inner {
+  transform: scale(1.06);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.5),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.34),
+    0 0 0 3px #38bdf8,
+    0 0 18px rgba(56, 189, 248, 0.78);
+}
+
+.tile.tile-match-highlight {
+  z-index: 32;
+}
+
+.tile.tile-match-highlight .tile-inner {
+  transform: scale(1.05);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.34),
+    0 0 0 3px #f43f5e,
+    0 0 18px rgba(244, 63, 94, 0.75);
 }
 
 /* 4x4 Grid Position Classes - Optimized GPU Hardware Positioning */
@@ -553,27 +796,19 @@ html, body {
   animation: dropletAppear 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Water Droplet Combining Fusion Animation (Instant burst on contact, Zero Pause) */
+/* Water Droplet Combining Fusion Animation (Pure GPU Scale, Zero Paint Jank) */
 @keyframes dropletMerge {
   0% {
-    transform: scale(1.08);
-    filter: brightness(1.25);
+    transform: scale(1.06);
   }
-  22% {
-    transform: scale(1.2);
-    filter: brightness(1.14);
+  28% {
+    transform: scale(1.18);
   }
-  58% {
+  65% {
     transform: scale(0.96);
-    filter: brightness(1.02);
-  }
-  82% {
-    transform: scale(1.02);
-    filter: brightness(1);
   }
   100% {
     transform: scale(1);
-    filter: brightness(1);
   }
 }
 
@@ -584,7 +819,7 @@ html, body {
 
 .tile.tile-pop .tile-inner,
 .tile.tile-merged .tile-inner {
-  animation: dropletMerge 165ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: dropletMerge 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Sliding tile fusing directly into destination */
@@ -594,13 +829,29 @@ html, body {
   opacity: 1;
 }
 
-/* Absorbed immediately on touch behind the emerging combined droplet */
-.tile.tile-deleted.tile-absorbed {
-  z-index: 5;
+/* Remove all same-number powerup vanish animation */
+@keyframes tileRemovePop {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
 }
 
-.tile.tile-deleted.tile-absorbed .tile-inner {
-  opacity: 0;
+.tile.tile-removing {
+  z-index: 25;
+  pointer-events: none;
+}
+
+.tile.tile-removing .tile-inner {
+  animation: tileRemovePop 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 /* Dynamic Font Sizes for Large Digits */

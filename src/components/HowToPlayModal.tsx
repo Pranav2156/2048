@@ -1,5 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import { CloseIcon3D, SmartphoneIcon3D, KeyboardIcon3D } from './Icons3D';
+import {
+  CloseIcon3D,
+  SmartphoneIcon3D,
+  KeyboardIcon3D,
+  SwapIcon3D,
+} from './Icons3D';
 
 interface HowToPlayModalProps {
   isOpen: boolean;
@@ -72,6 +77,24 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
             <p className="help-desc">
               Swipe in any direction across the board. The game is optimized for smooth, lag-free touch gestures on any phone or tablet!
             </p>
+          </div>
+
+          <div className="help-section">
+            <div className="help-section-title">
+              <SwapIcon3D size={19} />
+              <span>Earned Power-Ups (Max 2 Each)</span>
+            </div>
+            <ul className="help-list">
+              <li>
+                <strong>Undo</strong> — Earn 1 charge every time you create a <strong>128</strong> tile.
+              </li>
+              <li>
+                <strong>Swap Two Tiles</strong> — Earn 1 charge every time you create a <strong>256</strong> tile.
+              </li>
+              <li>
+                <strong>Remove Same Number</strong> — Earn 1 charge every time you create a <strong>512</strong> tile to clear all tiles matching a chosen number.
+              </li>
+            </ul>
           </div>
 
           <div className="help-goal-note">

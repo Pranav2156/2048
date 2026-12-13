@@ -1,19 +1,37 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Direction } from '../types';
 
 interface KeyboardOptions {
   onMove: (direction: Direction) => void;
   onUndo?: () => void;
   onRestart?: () => void;
+  onCancelPowerup?: () => void;
   enabled?: boolean;
 }
 
-export function useKeyboard({ onMove, onUndo, onRestart, enabled = true }: KeyboardOptions) {
-  useEffect(() => {
-    if (!enabled) return;
+export function useKeyboard({
+  onMove,
+  onUndo,
+  onRestart,
+  onCancelPowerup,
+  enabled = true,
+}: KeyboardOptions) {
+  // Store latest handlers in refs so we never detach/re-attach window listeners mid-move
+  const handlersRef = useRef({ onMove, onUndo, onRestart, onCancelPowerup, enabled });
+  handlersRef.current = { onMove, onUndo, onRestart, onCancelPowerup, enabled };
 
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is focusing an input or button
+      const { onMove, onUndo, onRestart, onCancelPowerup, enabled } = handlersRef.current;
+
+      if (e.key === 'Escape' && onCancelPowerup) {
+        onCancelPowerup();
+        return;
+      }
+
+      if (!enabled) return;
+
+      // Ignore when user is focusing a form input
       if (
         document.activeElement &&
         ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)
@@ -21,7 +39,7 @@ export function useKeyboard({ onMove, onUndo, onRestart, enabled = true }: Keybo
         return;
       }
 
-      // Check undo (Ctrl+Z or Z or U)
+      // Undo shortcut (Ctrl+Z or Z or U)
       if ((e.ctrlKey && e.key.toLowerCase() === 'z') || e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'u') {
         if (onUndo) {
           e.preventDefault();
@@ -30,7 +48,7 @@ export function useKeyboard({ onMove, onUndo, onRestart, enabled = true }: Keybo
         }
       }
 
-      // Check restart (R)
+      // Restart shortcut (R)
       if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) {
         if (onRestart) {
           e.preventDefault();
@@ -82,5 +100,5 @@ export function useKeyboard({ onMove, onUndo, onRestart, enabled = true }: Keybo
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onMove, onUndo, onRestart, enabled]);
+  }, []);
 }

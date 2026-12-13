@@ -1,51 +1,63 @@
 import React, { memo } from 'react';
 import { Tile } from '../types';
-import { getSlideDurationMs } from '../game/board';
 
 interface TileViewProps {
   tile: Tile;
+  isInteractive?: boolean;
+  isSelected?: boolean;
+  isMatchHighlighted?: boolean;
+  onSelect?: (id: number) => void;
+  onHover?: (value: number | null) => void;
 }
 
-export const TileView: React.FC<TileViewProps> = memo(({ tile }) => {
-  const { value, row, col, isNew, isMerged, deleted, absorbed, moveDistance } = tile;
+export const TileView: React.FC<TileViewProps> = memo(
+  ({
+    tile,
+    isInteractive = false,
+    isSelected = false,
+    isMatchHighlighted = false,
+    onSelect,
+    onHover,
+  }) => {
+    const { id, value, row, col, isNew, isMerged, deleted, removing } = tile;
 
-  // Determine styling class based on value
-  const valueClass = value <= 2048 ? `tile-${value}` : 'tile-super';
+    const valueClass = value <= 2048 ? `tile-${value}` : 'tile-super';
 
-  // Determine dynamic font scaling based on digit length
-  const digits = value.toString().length;
-  let fontScaleClass = 'tile-font-lg';
-  if (digits === 3) fontScaleClass = 'tile-font-md';
-  else if (digits === 4) fontScaleClass = 'tile-font-sm';
-  else if (digits >= 5) fontScaleClass = 'tile-font-xs';
+    const digits = value.toString().length;
+    let fontScaleClass = 'tile-font-lg';
+    if (digits === 3) fontScaleClass = 'tile-font-md';
+    else if (digits === 4) fontScaleClass = 'tile-font-sm';
+    else if (digits >= 5) fontScaleClass = 'tile-font-xs';
 
-  const statusClass = deleted
-    ? absorbed
-      ? 'tile-deleted tile-absorbed'
-      : 'tile-deleted'
-    : isNew
-    ? 'tile-new tile-appear'
-    : isMerged
-    ? 'tile-merged tile-pop'
-    : '';
+    const statusClass = removing
+      ? 'tile-removing'
+      : deleted
+      ? 'tile-deleted'
+      : isNew
+      ? 'tile-new tile-appear'
+      : isMerged
+      ? 'tile-merged tile-pop'
+      : '';
 
-  const positionClass = `tile-position-${row + 1}-${col + 1} tile-pos-${row}-${col}`;
+    const interactiveClass = isInteractive ? 'tile-interactive' : '';
+    const selectedClass = isSelected ? 'tile-selected' : '';
+    const matchClass = isMatchHighlighted ? 'tile-match-highlight' : '';
 
-  const inlineStyle =
-    moveDistance && moveDistance > 0
-      ? { transitionDuration: `${getSlideDurationMs(moveDistance)}ms` }
-      : undefined;
+    const positionClass = `tile-position-${row + 1}-${col + 1} tile-pos-${row}-${col}`;
 
-  return (
-    <div
-      className={`tile ${valueClass} ${fontScaleClass} ${positionClass} ${statusClass}`}
-      style={inlineStyle}
-      data-value={value}
-      aria-label={`Tile ${value}`}
-    >
-      <div className="tile-inner">{value}</div>
-    </div>
-  );
-});
+    return (
+      <div
+        className={`tile ${valueClass} ${fontScaleClass} ${positionClass} ${statusClass} ${interactiveClass} ${selectedClass} ${matchClass}`}
+        data-value={value}
+        aria-label={`Tile ${value}`}
+        onClick={isInteractive && onSelect ? () => onSelect(id) : undefined}
+        onMouseEnter={isInteractive && onHover ? () => onHover(value) : undefined}
+        onMouseLeave={isInteractive && onHover ? () => onHover(null) : undefined}
+      >
+        <div className="tile-inner">{value}</div>
+      </div>
+    );
+  }
+);
 
 TileView.displayName = 'TileView';

@@ -1,50 +1,40 @@
-import { Direction, Tile } from '../types';
+import { Direction, PowerupCounts, Tile } from '../types';
 
 export const BOARD_SIZE = 4;
+export const MAX_POWERUP_CHARGES = 2;
 
-export interface MergeEvent {
-  impactMs: number;
-  targetId: number;
-  absorbedId: number;
-  mergedValue: number;
+export interface MilestoneRewards {
+  undoEarned: number;
+  swapEarned: number;
+  removeEarned: number;
 }
 
 export interface MoveOutcome {
   moved: boolean;
   slidingTiles: Tile[];
   mergedTiles: Tile[];
-  mergeEvents: MergeEvent[];
-  spawnedTile: Tile | null;
-  spawnDelayMs: number;
-  cleanupDelayMs: number;
   scoreGained: number;
   nextId: number;
   has2048: boolean;
+  rewards: MilestoneRewards;
 }
 
 /**
- * Physical distance-scaled slide duration (ms) so short 1-cell slides feel crisp
- * and long 3-cell slides glide gracefully across the board.
+ * Computes updated powerup charges after earning rewards (strictly capped at 2 each).
  */
-export function getSlideDurationMs(distance: number): number {
-  if (distance <= 0) return 0;
-  if (distance === 1) return 85;
-  if (distance === 2) return 115;
-  return 145;
+export function applyMilestoneRewards(
+  current: PowerupCounts,
+  rewards: MilestoneRewards
+): PowerupCounts {
+  return {
+    undo: Math.min(MAX_POWERUP_CHARGES, current.undo + rewards.undoEarned),
+    swap: Math.min(MAX_POWERUP_CHARGES, current.swap + rewards.swapEarned),
+    remove: Math.min(MAX_POWERUP_CHARGES, current.remove + rewards.removeEarned),
+  };
 }
 
 /**
- * Exact collision time (ms) along our easeOutQuad curve where merging tiles visually
- * close together & touch (~91-93% travel), eliminating pre-merge hesitation.
- */
-export function getMergeImpactMs(distance: number): number {
-  if (distance <= 1) return 60;
-  if (distance === 2) return 88;
-  return 112;
-}
-
-/**
- * Returns a 4x4 matrix of active tiles (excluding deleted ones).
+ * Returns a 4x4 matrix of active tiles (excluding deleted/removing ones).
  */
 export function getBoardMatrix(tiles: Tile[]): (Tile | null)[][] {
   const matrix: (Tile | null)[][] = Array.from({ length: BOARD_SIZE }, () =>
@@ -52,7 +42,7 @@ export function getBoardMatrix(tiles: Tile[]): (Tile | null)[][] {
   );
 
   for (const tile of tiles) {
-    if (!tile.deleted) {
+    if (!tile.deleted && !tile.removing) {
       matrix[tile.row][tile.col] = tile;
     }
   }
@@ -117,36 +107,33 @@ export function initBoard(): { tiles: Tile[]; nextId: number } {
 
 /**
  * Executes a move in the given direction.
- * Accurately tracks positions, animations, merges, and scores.
+ * Preserves persistent tile IDs and monotonic ordering for silky GPU sliding transitions.
  */
 export function executeMove(
   currentTiles: Tile[],
   direction: Direction,
   initialNextId: number
 ): MoveOutcome {
-  // Only work with active tiles for calculating the move
-  const activeTiles = currentTiles.filter((t) => !t.deleted);
+  const activeTiles = currentTiles.filter((t) => !t.deleted && !t.removing);
   let nextId = initialNextId;
   let scoreGained = 0;
   let moved = false;
   let has2048 = false;
+  let undoEarned = 0;
+  let swapEarned = 0;
+  let removeEarned = 0;
 
   const slidingResult: Tile[] = [];
   const mergedResult: Tile[] = [];
-  const mergeEvents: MergeEvent[] = [];
-  let maxMoveDistance = 0;
 
-  // Determine iteration order based on direction
   const isHorizontal = direction === 'LEFT' || direction === 'RIGHT';
   const isForward = direction === 'RIGHT' || direction === 'DOWN';
 
   for (let primary = 0; primary < BOARD_SIZE; primary++) {
-    // Collect tiles in the current line (row or column)
     const lineTiles = activeTiles.filter((t) =>
       isHorizontal ? t.row === primary : t.col === primary
     );
 
-    // Sort by secondary coordinate
     lineTiles.sort((a, b) => {
       const posA = isHorizontal ? a.col : a.row;
       const posB = isHorizontal ? b.col : b.row;
@@ -160,38 +147,26 @@ export function executeMove(
       const current = lineTiles[i];
       const next = lineTiles[i + 1];
 
-      // Check if current tile can merge with next tile
       if (next && current.value === next.value) {
         const targetRow = isHorizontal ? primary : targetSecondary;
         const targetCol = isHorizontal ? targetSecondary : primary;
-
-        const distCurrent = Math.abs(current.row - targetRow) + Math.abs(current.col - targetCol);
-        const distNext = Math.abs(next.row - targetRow) + Math.abs(next.col - targetCol);
-        const pairDistance = Math.max(distCurrent, distNext);
-
-        if (distCurrent > 0 || distNext > 0) {
-          moved = true;
-        }
-
-        maxMoveDistance = Math.max(maxMoveDistance, pairDistance);
 
         const mergedValue = current.value * 2;
         scoreGained += mergedValue;
         moved = true;
 
-        if (mergedValue === 2048) {
-          has2048 = true;
-        }
+        if (mergedValue === 2048) has2048 = true;
+        if (mergedValue === 128) undoEarned++;
+        else if (mergedValue === 256) swapEarned++;
+        else if (mergedValue === 512) removeEarned++;
 
-        // Phase 1 (Sliding): current slides to target, next slides into target on top
+        // Phase 1: both tiles slide cleanly to target
         slidingResult.push({
           ...current,
           row: targetRow,
           col: targetCol,
           isNew: false,
           isMerged: false,
-          absorbed: false,
-          moveDistance: distCurrent,
         });
 
         slidingResult.push({
@@ -199,13 +174,11 @@ export function executeMove(
           row: targetRow,
           col: targetCol,
           deleted: true,
-          absorbed: false,
           isNew: false,
           isMerged: false,
-          moveDistance: distNext,
         });
 
-        // Final merged state: current retains its identity and upgrades to mergedValue
+        // Phase 2: survivor upgrades cleanly to mergedValue & triggers droplet merge
         mergedResult.push({
           ...current,
           row: targetRow,
@@ -213,31 +186,17 @@ export function executeMove(
           value: mergedValue,
           isMerged: true,
           isNew: false,
-          absorbed: false,
-          moveDistance: distCurrent,
         });
 
-        mergeEvents.push({
-          impactMs: getMergeImpactMs(pairDistance),
-          targetId: current.id,
-          absorbedId: next.id,
-          mergedValue,
-        });
-
-        // Skip the merged tile
         i++;
         targetSecondary += step;
       } else {
-        // No merge, just slide to targetSecondary
         const targetRow = isHorizontal ? primary : targetSecondary;
         const targetCol = isHorizontal ? targetSecondary : primary;
-        const distCurrent = Math.abs(current.row - targetRow) + Math.abs(current.col - targetCol);
 
-        if (distCurrent > 0) {
+        if (current.row !== targetRow || current.col !== targetCol) {
           moved = true;
         }
-
-        maxMoveDistance = Math.max(maxMoveDistance, distCurrent);
 
         const movedTile: Tile = {
           ...current,
@@ -245,8 +204,6 @@ export function executeMove(
           col: targetCol,
           isNew: false,
           isMerged: false,
-          absorbed: false,
-          moveDistance: distCurrent,
         };
 
         slidingResult.push(movedTile);
@@ -257,62 +214,49 @@ export function executeMove(
     }
   }
 
-  // If nothing moved, return original state
   if (!moved) {
     return {
       moved: false,
       slidingTiles: currentTiles,
       mergedTiles: currentTiles,
-      mergeEvents: [],
-      spawnedTile: null,
-      spawnDelayMs: 0,
-      cleanupDelayMs: 0,
       scoreGained: 0,
       nextId: initialNextId,
       has2048: false,
+      rewards: { undoEarned: 0, swapEarned: 0, removeEarned: 0 },
     };
   }
 
-  // Spawn a new tile once slides settle
   const spawnRes = spawnRandomTile(mergedResult, nextId);
   if (spawnRes.tile) {
     mergedResult.push(spawnRes.tile);
     nextId = spawnRes.nextId;
   }
 
-  // Ensure stable ID ordering so React reconciler never scrambles DOM nodes
+  // Strictly maintain monotonic ID order so React never scrambles DOM nodes via insertBefore
   slidingResult.sort((a, b) => a.id - b.id);
   mergedResult.sort((a, b) => a.id - b.id);
-
-  const spawnDelayMs = getMergeImpactMs(maxMoveDistance);
-  const cleanupDelayMs = getSlideDurationMs(maxMoveDistance) + 35;
 
   return {
     moved: true,
     slidingTiles: slidingResult,
     mergedTiles: mergedResult,
-    mergeEvents,
-    spawnedTile: spawnRes.tile,
-    spawnDelayMs,
-    cleanupDelayMs,
     scoreGained,
     nextId,
     has2048,
+    rewards: { undoEarned, swapEarned, removeEarned },
   };
 }
 
 /**
- * Clean up deleted tiles and reset animation flags after animation finishes.
+ * Clean up deleted/removing tiles and reset animation flags.
  */
 export function purgeDeletedTiles(tiles: Tile[]): Tile[] {
   return tiles
-    .filter((t) => !t.deleted)
+    .filter((t) => !t.deleted && !t.removing)
     .map((t) => ({
       ...t,
       isNew: false,
       isMerged: false,
-      absorbed: false,
-      moveDistance: 0,
     }));
 }
 
@@ -320,9 +264,9 @@ export function purgeDeletedTiles(tiles: Tile[]): Tile[] {
  * Checks if there are any valid moves remaining on the board.
  */
 export function canMove(tiles: Tile[]): boolean {
-  const active = tiles.filter((t) => !t.deleted);
+  const active = tiles.filter((t) => !t.deleted && !t.removing);
   if (active.length < BOARD_SIZE * BOARD_SIZE) {
-    return true; // There are empty cells
+    return true;
   }
 
   const matrix = getBoardMatrix(tiles);
@@ -332,11 +276,9 @@ export function canMove(tiles: Tile[]): boolean {
       const tile = matrix[r][c];
       if (!tile) return true;
 
-      // Check right neighbor
       if (c < BOARD_SIZE - 1 && matrix[r][c + 1]?.value === tile.value) {
         return true;
       }
-      // Check down neighbor
       if (r < BOARD_SIZE - 1 && matrix[r + 1][c]?.value === tile.value) {
         return true;
       }

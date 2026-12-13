@@ -1,20 +1,24 @@
 import React from 'react';
-import { RestartIcon3D, UndoIcon3D, FrownIcon3D } from './Icons3D';
+import { RestartIcon3D, UndoIcon3D, SwapIcon3D, FrownIcon3D } from './Icons3D';
 
 interface GameOverModalProps {
   score: number;
   bestScore: number;
   canUndo: boolean;
+  hasBoardPowerup: boolean;
   onRestart: () => void;
   onUndo: () => void;
+  onUsePowerup: () => void;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = ({
   score,
   bestScore,
   canUndo,
+  hasBoardPowerup,
   onRestart,
   onUndo,
+  onUsePowerup,
 }) => {
   const isNewBest = score >= bestScore && score > 0;
 
@@ -56,7 +60,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           {canUndo && (
             <button className="btn btn-secondary btn-lg" onClick={onUndo}>
               <UndoIcon3D size={20} />
-              <span>Undo Last Move</span>
+              <span>Undo</span>
+            </button>
+          )}
+
+          {hasBoardPowerup && (
+            <button className="btn btn-secondary btn-lg" onClick={onUsePowerup}>
+              <SwapIcon3D size={20} />
+              <span>Power-Up</span>
             </button>
           )}
         </div>
