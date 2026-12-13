@@ -42,7 +42,6 @@ export const App: React.FC = () => {
     showGameOverModal,
     isGameOverRescuing,
     move,
-    handleSlideEnd,
     undo,
     togglePowerup,
     cancelPowerup,
@@ -116,7 +115,6 @@ export const App: React.FC = () => {
             activePowerup={activePowerup}
             swapFirstTileId={swapFirstTileId}
             onSwipe={move}
-            onSlideEnd={handleSlideEnd}
             onTileClick={handleTileClick}
           />
 

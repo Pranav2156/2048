@@ -778,7 +778,7 @@ html, body {
   line-height: 1;
 }
 
-/* Water Droplet Spawn Appear Animation - Seamless bloom right on spawn */
+/* Water Droplet Spawn Appear Animation - Composited Bloom */
 @keyframes dropletAppear {
   0% {
     opacity: 0;
@@ -796,21 +796,30 @@ html, body {
 
 .tile.tile-appear .tile-inner,
 .tile.tile-new .tile-inner {
-  animation: dropletAppear 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  animation: dropletAppear 145ms cubic-bezier(0.16, 1, 0.3, 1) var(--tile-delay, 95ms) both;
 }
 
-/* Water Droplet Combining Fusion Animation (Instant burst on contact, Zero Delay) */
+/* Water Droplet Combining Fusion Animation (GPU-Delayed to Exact Contact Instant) */
 @keyframes dropletMerge {
   0% {
-    transform: scale(1.12);
+    opacity: 0;
+    transform: scale(1);
   }
-  22% {
-    transform: scale(1.22);
+  2% {
+    opacity: 1;
+    transform: scale(1.08);
   }
-  62% {
-    transform: scale(0.95);
+  25% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.96);
   }
   100% {
+    opacity: 1;
     transform: scale(1);
   }
 }
@@ -822,23 +831,28 @@ html, body {
 
 .tile.tile-pop .tile-inner,
 .tile.tile-merged .tile-inner {
-  animation: dropletMerge 155ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  animation: dropletMerge 155ms cubic-bezier(0.16, 1, 0.3, 1) var(--tile-delay, 70ms) both;
 }
 
-/* Sliding tile fusing directly into destination */
+/* Source tiles sliding into target dissolve cleanly underneath the emerging merged droplet */
+@keyframes ghostDissolve {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 .tile.tile-deleted {
-  z-index: 15;
+  z-index: 12;
   pointer-events: none;
-  opacity: 1;
 }
 
-/* Absorbed immediately on touch behind the emerging droplet */
-.tile.tile-deleted.tile-absorbed {
-  z-index: 5;
-}
-
-.tile.tile-deleted.tile-absorbed .tile-inner {
-  opacity: 0;
+.tile.tile-deleted .tile-inner {
+  will-change: opacity;
+  animation: ghostDissolve 30ms linear var(--tile-delay, 70ms) both;
 }
 
 /* Remove all same-number powerup vanish animation */
@@ -876,14 +890,14 @@ html, body {
 @keyframes tileImpactDown0  { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(0, 3px, 0) scale(1.02, 0.96); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
 @keyframes tileImpactDown1  { 0% { transform: translate3d(0, 0, 0) scale(1); } 38% { transform: translate3d(0, 3px, 0) scale(1.02, 0.96); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
 
-.tile.tile-impact-LEFT-0  .tile-inner { animation: tileImpactLeft0  115ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tile.tile-impact-LEFT-1  .tile-inner { animation: tileImpactLeft1  115ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tile.tile-impact-RIGHT-0 .tile-inner { animation: tileImpactRight0 115ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tile.tile-impact-RIGHT-1 .tile-inner { animation: tileImpactRight1 115ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tile.tile-impact-UP-0    .tile-inner { animation: tileImpactUp0    115ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tile.tile-impact-UP-1    .tile-inner { animation: tileImpactUp1    115ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tile.tile-impact-DOWN-0  .tile-inner { animation: tileImpactDown0  115ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tile.tile-impact-DOWN-1  .tile-inner { animation: tileImpactDown1  115ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tile.tile-impact-LEFT-0  .tile-inner { animation: tileImpactLeft0  115ms cubic-bezier(0.22, 1, 0.36, 1) var(--tile-delay, 0ms) both; }
+.tile.tile-impact-LEFT-1  .tile-inner { animation: tileImpactLeft1  115ms cubic-bezier(0.22, 1, 0.36, 1) var(--tile-delay, 0ms) both; }
+.tile.tile-impact-RIGHT-0 .tile-inner { animation: tileImpactRight0 115ms cubic-bezier(0.22, 1, 0.36, 1) var(--tile-delay, 0ms) both; }
+.tile.tile-impact-RIGHT-1 .tile-inner { animation: tileImpactRight1 115ms cubic-bezier(0.22, 1, 0.36, 1) var(--tile-delay, 0ms) both; }
+.tile.tile-impact-UP-0    .tile-inner { animation: tileImpactUp0    115ms cubic-bezier(0.22, 1, 0.36, 1) var(--tile-delay, 0ms) both; }
+.tile.tile-impact-UP-1    .tile-inner { animation: tileImpactUp1    115ms cubic-bezier(0.22, 1, 0.36, 1) var(--tile-delay, 0ms) both; }
+.tile.tile-impact-DOWN-0  .tile-inner { animation: tileImpactDown0  115ms cubic-bezier(0.22, 1, 0.36, 1) var(--tile-delay, 0ms) both; }
+.tile.tile-impact-DOWN-1  .tile-inner { animation: tileImpactDown1  115ms cubic-bezier(0.22, 1, 0.36, 1) var(--tile-delay, 0ms) both; }
 
 /* Dynamic Font Sizes for Large Digits */
 .tile-font-lg {

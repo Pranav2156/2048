@@ -1,56 +1,44 @@
 # 2048 • Vite + React
 
-An ultra-smooth, responsive, and themeable implementation of the classic **2048** puzzle game built with **React**, **TypeScript**, and **Vite**.
-
-Designed with buttery 60+ FPS hardware-accelerated animations, fluid scaling across mobile and desktop, tactile swipe & keyboard controls, synthetic audio effects, and 7 customizable themes.
+An ultra-smooth, 3D-styled, responsive, and themeable implementation of **2048** built with **React**, **TypeScript**, and **Vite** — featuring tactile 3D tiles & sculpted icons, hardware-accelerated GPU animations, earned tactical power-ups, synthetic sound effects, and 16 handcrafted color themes.
 
 ---
 
 ## ✨ Features
 
-- **🚀 Ultra-Smooth Tiling & Merging Animations**
-  - Continuous sliding transitions driven by GPU-accelerated CSS `transform: translate3d(...)`.
-  - Tile IDs persist across movement, ensuring no teleporting or layout thrashing.
-  - Independent pop-in and bounce physics for newly spawned and merged tiles (`scale` animations isolated on inner containers to prevent transform conflicts).
-  - Subtle floating score indicators (`+4`, `+8`, `+16`...) that float up and fade on merges.
+- **🚀 Single-Commit GPU Animations & Tactile Impact Physics**
+  - Each move commits in a single React pass so the browser's GPU compositor executes every slide (`translate3d`), water-droplet merge fusion, edge/collision recoil, and spawn bloom at 60/120+ FPS without mid-animation main-thread stalls.
+  - Strictly persistent tile IDs and monotonic DOM ordering guarantee smooth continuous sliding without transition cancellation.
+  - Water-droplet combining animation (`dropletMerge`) triggers seamlessly right on contact (`58–78ms`), paired with subtle wall/tile collision recoil and blocked-move edge nudges.
+  - Non-blocking passive **Pointer Events** (`touch-action: none`) make phone swipes as crisp and responsive as keyboard inputs.
 
-- **🎨 7 Handcrafted Color Themes**
-  - **Classic Warm** – The iconic golden 2048 palette.
-  - **Cyberpunk Neon** – High-contrast electric cyan, magenta, and yellow with dark neon backing.
-  - **Nordic Frost** – Minimalist arctic blues and clean slate.
-  - **Matcha Forest** – Calming botanical greens and bamboo accents.
-  - **Sunset Pastel** – Gentle dusk shades of rose, twilight pink, and amber.
-  - **Coffee & Mocha** – Deep espresso, warm roasted cocoa, and caramel crema.
-  - **Synthwave 80s** – Retro arcade violet, laser magenta, and glowing turquoise.
-  - Real-time swatch previews and persistent theme saving in `localStorage`.
+- **🧱 3D Sculpted Tiles & Custom 3D UI Icons**
+  - Beveled 3D tile blocks with directional top-left surface lighting, extruded bottom depth, grounded shadows, and recessed 3D board wells.
+  - Custom sculpted 3D SVG icons (`Icons3D.tsx`) across all header controls, power-ups, D-pad keys, and milestone modals.
+
+- **⚡ Milestone Power-Ups (Start at 0, Max 2 Each)**
+  - Start every round with zero charges and earn tactical power-ups dynamically by merging milestone tiles (strictly capped at **2** per power-up; spend one and merge another milestone tile to replenish):
+    - **Undo (`128` tile)** – Reverse your previous move(s) smoothly (`Z` / `Ctrl+Z` or toolbar button).
+    - **Swap (`256` tile)** – Select any two tiles on the grid to smoothly exchange their positions.
+    - **Remove # (`512` tile)** – Target any number to eliminate **all** tiles on the board sharing that value (hover highlights every matching tile before confirming).
+  - Includes **Game Over Rescue**, allowing stocked Undo / Swap / Remove # charges to save a deadlocked board.
+
+- **🎨 16 Handcrafted Color Themes (Light & Dark)**
+  - **Light Palettes (9)**: Classic Warm, Nordic Frost, Matcha Forest, Sunset Pastel, Coffee & Mocha, Sakura Blossom, Retro Pocket 89, Solar Citrus, and Swiss Noir.
+  - **Dark Palettes (7)**: Cyberpunk Neon, Synthwave 80s, Midnight OLED, Abyssal Ocean, Obsidian Lava, Royal Emerald, and Cosmic Nebula.
+  - Built-in **All / Light / Dark** filter tabs, live 3D color swatch previews, and persistent theme saving in `localStorage`.
 
 - **🏆 2048 Milestone Greeting & Celebration**
-  - When you hit the **2048** tile for the first time:
-    - Celebratory confetti burst via `canvas-confetti`.
-    - Triumphant audio fanfare.
-    - An interactive modal congratulating you on reaching 2048.
-    - Two clear options: **Keep Playing** (aim for 4096, 8192, and beyond) or **Start New Game**.
+  - Celebratory confetti burst (`canvas-confetti`) and arpeggio fanfare when forming **2048**, plus an interactive prompt to **Keep Playing** or start a **New Game**.
 
-- **📱 Pixel-Perfect Mobile & Desktop Scaling**
-  - Fully responsive fluid board sizing (`clamp()` & `calc()` math ensuring 100% fit on screens from 320px mobile to 4K desktop).
-  - Native touch swipe gestures with `touch-action: none` to prevent accidental page scroll or pinch zoom.
-  - Optional on-screen touch D-Pad toggle for comfortable one-handed mobile play.
-  - Multi-input keyboard support:
-    - **Arrow Keys**: `↑`, `↓`, `←`, `→`
-    - **WASD Keys**: `W`, `A`, `S`, `D`
-    - **Vim Keys**: `H`, `J`, `K`, `L`
-    - **Undo**: `Z` or `Ctrl+Z`
-    - **Restart**: `R`
+- **📱 Responsive Controls & Scaling**
+  - Fluid board math (`clamp()` & `calc()`) scaling from `320px` mobile screens to desktop displays.
+  - **Phone & Touch**: Instant pointer swipes (`touch-action: none`) plus optional on-screen **3D Touch D-Pad** toggle.
+  - **Keyboard**: Arrow keys (`↑ ↓ ← →`), `WASD`, Vim (`H J K L`), `Z` / `Ctrl+Z` (Undo), `R` (Restart), and `Esc` (Cancel power-up targeting or close dialogs).
 
-- **🔊 Web Audio API Sound Effects**
-  - Zero external MP3/WAV assets needed.
-  - Dynamically synthesized sliding swoosh, pitch-scaled merge chimes (higher tiles produce higher harmonies), win fanfare, and game-over tones.
-  - Mute / unmute toggle with memory.
-
-- **💾 Game State Persistence & Undo**
-  - Auto-saves the active board, score, and all-time best score to `localStorage`.
-  - Re-opening or refreshing the browser never loses your progress.
-  - One-step undo to reverse accidental moves.
+- **🔊 Web Audio API Sound Effects & Idle Persistence**
+  - Synthesized move swoosh, pitch-scaled merge chimes, win fanfare, and game-over tones with mute persistence.
+  - Idle-debounced `localStorage` saving (plus `beforeunload` flush) preserves board state, power-up charges, score, and best score with zero mid-move frame hitching.
 
 ---
 
@@ -67,10 +55,11 @@ npm run dev
 ```
 Open `http://localhost:5173` in your browser.
 
-### 3. Build for Production
+### 3. Build for Production (GitHub Pages `docs/`)
 ```bash
 npm run build
 ```
+Vite builds static assets with relative `./` paths directly into [docs/](file:///home/pranav/Documents/2048/docs), ready for **GitHub Pages → Deploy from a branch (`main` / `/docs`)**.
 
 ### 4. Preview Production Build
 ```bash
@@ -79,44 +68,38 @@ npm run preview
 
 ---
 
-## 🎮 How to Play
-
-1. Slide tiles in any direction (**Up**, **Down**, **Left**, **Right**).
-2. When two tiles with the same number collide, they **merge into one** with double the value!
-3. After every move, a new tile (valued 2 or 4) appears on the board.
-4. Reach the **2048** tile to achieve victory, then choose whether to keep playing for an all-time record score!
-
----
-
 ## 📁 Project Structure
 
 ```
+├── docs/                         # Production build output for GitHub Pages (main /docs)
 ├── public/
 │   └── 2048-icon.svg             # Favicon
 ├── src/
 │   ├── components/
-│   │   ├── Board.tsx             # 4x4 background grid & tile layer
-│   │   ├── GameOverModal.tsx     # Game Over dialog with stats
-│   │   ├── Header.tsx            # Scores, badges, controls
-│   │   ├── HowToPlayModal.tsx    # Guide & keyboard shortcut dialog
-│   │   ├── MobileControls.tsx    # Optional touch D-pad
+│   │   ├── Board.tsx             # 4x4 recessed grid & tile interaction layer
+│   │   ├── GameOverModal.tsx     # Game Over summary with Undo / Power-Up rescue
+│   │   ├── Header.tsx            # Scores, theme badge, global actions
+│   │   ├── HowToPlayModal.tsx    # Guide, power-up rules & keyboard shortcuts
+│   │   ├── Icons3D.tsx           # Custom sculptural 3D SVG icon library
+│   │   ├── MobileControls.tsx    # Optional 3D touch D-pad
+│   │   ├── PowerupBar.tsx        # Undo (128), Swap (256), Remove # (512) toolbar
 │   │   ├── ScoreBubble.tsx       # Floating +points popup
-│   │   ├── ThemeSelector.tsx     # Color theme picker with swatches
-│   │   ├── TileView.tsx          # Animated tile component
+│   │   ├── ThemeSelector.tsx     # 16-theme picker with Light/Dark filters & swatches
+│   │   ├── TileView.tsx          # Animated 3D tile component
 │   │   └── WinModal.tsx          # 2048 Milestone greeting modal
 │   ├── game/
-│   │   └── board.ts              # Core 2048 game logic & movement engine
+│   │   └── board.ts              # Core 2048 logic, contact timings & milestone rewards
 │   ├── hooks/
-│   │   ├── useGame.ts            # State machine (score, undo, storage)
+│   │   ├── useGame.ts            # State machine (moves, power-ups, undo, storage)
 │   │   ├── useKeyboard.ts        # Desktop keyboard listener
-│   │   └── useTouchGesture.ts    # Mobile swipe gesture handler
+│   │   └── useTouchGesture.ts    # Passive Pointer swipe gesture handler
 │   ├── themes/
-│   │   └── themes.ts             # 7 theme color definitions
+│   │   └── themes.ts             # 16 Light & Dark theme color definitions
 │   ├── utils/
 │   │   ├── confetti.ts           # Win confetti explosion
 │   │   └── sound.ts              # Web Audio API sound generator
 │   ├── App.tsx                   # Main layout & theme synchronization
-│   ├── index.css                 # CSS variables, animations, responsive rules
+│   ├── index.css                 # CSS variables, 3D styles & compositor keyframes
 │   ├── main.tsx                  # React DOM mount point
 │   └── types.ts                  # TypeScript types & interfaces
 ├── .gitignore                    # Standard Git ignore rules

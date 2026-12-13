@@ -8,7 +8,6 @@ interface BoardProps {
   activePowerup: PowerupType | null;
   swapFirstTileId: number | null;
   onSwipe: (dir: Direction) => void;
-  onSlideEnd: () => void;
   onTileClick: (tileId: number) => void;
 }
 
@@ -17,7 +16,6 @@ export const Board: React.FC<BoardProps> = ({
   activePowerup,
   swapFirstTileId,
   onSwipe,
-  onSlideEnd,
   onTileClick,
 }) => {
   const boardRef = useRef<HTMLDivElement>(null);
@@ -36,16 +34,6 @@ export const Board: React.FC<BoardProps> = ({
       setHoveredValue(null);
     }
   }, [activePowerup]);
-
-  const handleTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
-    if (
-      e.propertyName === 'transform' &&
-      e.target instanceof HTMLElement &&
-      e.target.classList.contains('tile')
-    ) {
-      onSlideEnd();
-    }
-  };
 
   // 16 background grid slots
   const backgroundCells = Array.from({ length: 16 }, (_, i) => i);
@@ -71,7 +59,7 @@ export const Board: React.FC<BoardProps> = ({
       </div>
 
       {/* Dynamic Animated Tiles */}
-      <div className="tiles-container" onTransitionEnd={handleTransitionEnd}>
+      <div className="tiles-container">
         {sortedTiles.map((tile) => {
           const isInteractive = isTargeting && !tile.deleted && !tile.removing;
           return (

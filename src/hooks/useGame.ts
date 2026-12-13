@@ -13,7 +13,6 @@ import {
   canMove,
   executeMove,
   initBoard,
-  MergeEvent,
   MilestoneRewards,
   purgeDeletedTiles,
 } from '../game/board';
@@ -23,8 +22,8 @@ import { fireWinConfetti } from '../utils/confetti';
 const STORAGE_KEY_STATE = '2048_game_state_v1';
 const STORAGE_KEY_BEST = '2048_best_score_v1';
 
-const SLIDE_FALLBACK_MS = 175;
-const PERSIST_IDLE_MS = 350;
+const MODAL_REVEAL_DELAY_MS = 220;
+const GHOST_CLEANUP_MS = 320;
 const REMOVE_DURATION_MS = 150;
 const MAX_UNDO_HISTORY = 10;
 
@@ -33,18 +32,6 @@ const INITIAL_POWERUPS: PowerupCounts = {
   swap: 0,
   remove: 0,
 };
-
-interface PendingMoveState {
-  token: number;
-  snapshot: GameSnapshot;
-  mergedTiles: Tile[];
-  spawnedTile: Tile | null;
-  scoreGained: number;
-  nextId: number;
-  rewards: MilestoneRewards;
-  shouldWin: boolean;
-  isGameOver: boolean;
-}
 
 function sanitizePowerups(raw: unknown): PowerupCounts {
   if (!raw || typeof raw !== 'object') return { ...INITIAL_POWERUPS };
@@ -75,35 +62,39 @@ export function useGame() {
   const [unlockedFlash, setUnlockedFlash] = useState<Partial<Record<'undo' | 'swap' | 'remove', boolean>>>({});
   const [isGameOverDismissed, setIsGameOverDismissed] = useState<boolean>(false);
 
-  const timerRef = useRef<number | null>(null);
-  const mergeTimersRef = useRef<number[]>([]);
+  const modalTimerRef = useRef<number | null>(null);
+  const cleanupTimerRef = useRef<number | null>(null);
+  const removeTimerRef = useRef<number | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
 
-  const pendingMoveRef = useRef<PendingMoveState | null>(null);
   const removePendingTilesRef = useRef<Tile[] | null>(null);
-  const moveTokenCounterRef = useRef<number>(0);
+  const pendingWinRef = useRef<boolean>(false);
   const impactParityRef = useRef<number>(0);
   const skipNextPersistRef = useRef<boolean>(false);
 
-  const clearPendingTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
+  const clearPendingTimers = useCallback(() => {
+    if (modalTimerRef.current !== null) {
+      window.clearTimeout(modalTimerRef.current);
+      modalTimerRef.current = null;
     }
-    if (mergeTimersRef.current.length > 0) {
-      mergeTimersRef.current.forEach((id) => window.clearTimeout(id));
-      mergeTimersRef.current = [];
+    if (cleanupTimerRef.current !== null) {
+      window.clearTimeout(cleanupTimerRef.current);
+      cleanupTimerRef.current = null;
+    }
+    if (removeTimerRef.current !== null) {
+      window.clearTimeout(removeTimerRef.current);
+      removeTimerRef.current = null;
     }
   }, []);
 
   useEffect(() => {
     return () => {
-      clearPendingTimer();
+      clearPendingTimers();
       if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
       if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
     };
-  }, [clearPendingTimer]);
+  }, [clearPendingTimers]);
 
   const showNotice = useCallback((msg: string, duration = 2000) => {
     if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
@@ -155,7 +146,7 @@ export function useGame() {
       try {
         const parsed = JSON.parse(savedState);
         if (parsed.tiles && Array.isArray(parsed.tiles) && parsed.tiles.length > 0) {
-          setTiles(parsed.tiles);
+          setTiles(purgeDeletedTiles(parsed.tiles));
           setScore(parsed.score || 0);
           setStatus(parsed.status || 'PLAYING');
           setWonAcknowledged(parsed.wonAcknowledged || false);
@@ -190,17 +181,17 @@ export function useGame() {
     powerups,
   };
 
-  // Idle-debounce localStorage persistence so JSON serialization never hitches active animations
+  // Idle-debounced storage write (350ms) so zero JSON serialization ever blocks active slides
   useEffect(() => {
     if (skipNextPersistRef.current) {
       skipNextPersistRef.current = false;
       return;
     }
-    if (tiles.length === 0 || pendingMoveRef.current !== null || removePendingTilesRef.current !== null) {
+    if (tiles.length === 0 || removePendingTilesRef.current !== null) {
       return;
     }
     const persistTimer = window.setTimeout(() => {
-      if (pendingMoveRef.current !== null || removePendingTilesRef.current !== null) return;
+      if (removePendingTilesRef.current !== null) return;
       const cleanTiles = purgeDeletedTiles(tiles);
       localStorage.setItem(
         STORAGE_KEY_STATE,
@@ -213,7 +204,7 @@ export function useGame() {
           powerups,
         })
       );
-    }, PERSIST_IDLE_MS);
+    }, 350);
 
     return () => window.clearTimeout(persistTimer);
   }, [tiles, score, status, wonAcknowledged, nextId, powerups]);
@@ -221,23 +212,18 @@ export function useGame() {
   useEffect(() => {
     const handleUnload = () => {
       const s = latestStateRef.current;
-      const pending = pendingMoveRef.current;
-      const resolvedTiles = pending?.mergedTiles || removePendingTilesRef.current || s.tiles;
+      const resolvedTiles = removePendingTilesRef.current || s.tiles;
       if (resolvedTiles.length === 0) return;
-
-      const resolvedPowerups = pending
-        ? applyMilestoneRewards(s.powerups, pending.rewards)
-        : s.powerups;
 
       localStorage.setItem(
         STORAGE_KEY_STATE,
         JSON.stringify({
           tiles: purgeDeletedTiles(resolvedTiles),
-          score: pending ? s.score + pending.scoreGained : s.score,
+          score: s.score,
           status: s.status,
           wonAcknowledged: s.wonAcknowledged,
-          nextId: pending ? pending.nextId : s.nextId,
-          powerups: resolvedPowerups,
+          nextId: s.nextId,
+          powerups: s.powerups,
         })
       );
     };
@@ -264,153 +250,50 @@ export function useGame() {
     setUndoHistory((prev) => [...prev.slice(-(MAX_UNDO_HISTORY - 1)), snapshot]);
   }, []);
 
-  // Commit Phase 2 cleanly the exact instant GPU transform transition ends
-  const commitPendingPhase2 = useCallback(() => {
-    const pending = pendingMoveRef.current;
-    if (!pending) return;
-
-    pendingMoveRef.current = null;
-    clearPendingTimer();
-
-    setTiles((prev) => {
-      // Preserve any already-merged tiles untouched so their ongoing dropletMerge never restarts
-      const impactById = new Map<number, Tile>();
-      const mergedFallbackById = new Map<number, Tile>();
-      for (const t of pending.mergedTiles) {
-        if (t.impactDir) impactById.set(t.id, t);
-        if (t.isMerged) mergedFallbackById.set(t.id, t);
-      }
-
-      const settled: Tile[] = [];
-      const seenIds = new Set<number>();
-
-      for (const cur of prev) {
-        if (cur.deleted) continue;
-        seenIds.add(cur.id);
-
-        const impactSrc = impactById.get(cur.id);
-        if (impactSrc) {
-          settled.push(impactSrc);
-          continue;
-        }
-
-        // Fallback if transitionend ran slightly early (e.g. reduced-motion) before merge timer
-        const fallbackMerged = mergedFallbackById.get(cur.id);
-        if (fallbackMerged && !cur.isMerged) {
-          settled.push(fallbackMerged);
-          continue;
-        }
-
-        settled.push(cur);
-      }
-
-      if (pending.spawnedTile && !seenIds.has(pending.spawnedTile.id)) {
-        settled.push(pending.spawnedTile);
-      }
-
-      settled.sort((a, b) => a.id - b.id);
-      return settled;
-    });
-
-    setNextId(pending.nextId);
-    pushSnapshot(pending.snapshot);
-
-    if (pending.scoreGained > 0) {
-      addScorePopup(pending.scoreGained);
-      setScore((prev) => prev + pending.scoreGained);
-    }
-
-    if (
-      pending.rewards.undoEarned + pending.rewards.swapEarned + pending.rewards.removeEarned > 0
-    ) {
-      setPowerups((prev) => triggerRewardUnlock(prev, pending.rewards));
-    }
-
-    if (pending.shouldWin) {
-      setStatus('WON');
-      sound.playWin();
-      fireWinConfetti();
-    } else if (pending.isGameOver) {
-      setIsGameOverDismissed(false);
-      setStatus('GAME_OVER');
-      sound.playGameOver();
-    }
-  }, [clearPendingTimer, pushSnapshot, addScorePopup, triggerRewardUnlock]);
-
-  const handleSlideEnd = useCallback(() => {
-    if (pendingMoveRef.current) {
-      commitPendingPhase2();
-    }
-  }, [commitPendingPhase2]);
-
-  // Execute directional move
+  // Single-commit GPU-driven directional move (matches play2048.co fluid architecture!)
   const move = useCallback(
     (direction: Direction) => {
       if (status === 'GAME_OVER' || activePowerup !== null) return;
 
-      clearPendingTimer();
+      clearPendingTimers();
 
-      // Synchronously finalize an interrupted previous slide before planning next move
-      let currentScore = score;
-      let currentNextId = nextId;
+      if (pendingWinRef.current && !wonAcknowledged) {
+        pendingWinRef.current = false;
+        setStatus('WON');
+        sound.playWin();
+        fireWinConfetti();
+        return;
+      }
+
       let baseTiles = tiles;
-
-      if (pendingMoveRef.current) {
-        const prevPending = pendingMoveRef.current;
-        pendingMoveRef.current = null;
-
-        pushSnapshot(prevPending.snapshot);
-        baseTiles = prevPending.mergedTiles;
-        currentScore += prevPending.scoreGained;
-        currentNextId = prevPending.nextId;
-
-        if (prevPending.scoreGained > 0) {
-          addScorePopup(prevPending.scoreGained);
-          setScore(currentScore);
-        }
-
-        if (
-          prevPending.rewards.undoEarned +
-            prevPending.rewards.swapEarned +
-            prevPending.rewards.removeEarned >
-          0
-        ) {
-          setPowerups((prev) => triggerRewardUnlock(prev, prevPending.rewards));
-        }
-
-        if (prevPending.shouldWin) {
-          setTiles(baseTiles);
-          setNextId(currentNextId);
-          setStatus('WON');
-          sound.playWin();
-          fireWinConfetti();
-          return;
-        }
-      } else if (removePendingTilesRef.current) {
+      if (removePendingTilesRef.current) {
         baseTiles = removePendingTilesRef.current;
         removePendingTilesRef.current = null;
       }
 
+      // Clean out any previous deleted ghosts and reset animation flags cleanly
       const currentCleanTiles = purgeDeletedTiles(baseTiles);
 
       const snapshot: GameSnapshot = {
         tiles: currentCleanTiles,
-        score: currentScore,
+        score,
         status,
         wonAcknowledged,
-        nextId: currentNextId,
+        nextId,
       };
 
-      const outcome = executeMove(currentCleanTiles, direction, currentNextId);
+      impactParityRef.current = 1 - impactParityRef.current;
+      const parity = impactParityRef.current;
 
-      // Blocked move: physical wall/edge compression nudge so input always feels responsive!
+      const outcome = executeMove(currentCleanTiles, direction, nextId, parity);
+
+      // Blocked move against edge or non-merging tiles: crisp physical edge compression nudge
       if (!outcome.moved) {
-        impactParityRef.current = 1 - impactParityRef.current;
-        const parity = impactParityRef.current;
         skipNextPersistRef.current = true;
         setTiles(
           currentCleanTiles.map((t) => ({
             ...t,
+            animDelayMs: 0,
             impactDir: direction,
             impactParity: parity,
           }))
@@ -418,85 +301,49 @@ export function useGame() {
         return;
       }
 
+      // Single unified React commit: GPU compositor runs slides, timed droplet merges, impacts, and spawn!
+      pushSnapshot(snapshot);
+      setTiles(outcome.tiles);
+      setNextId(outcome.nextId);
+
       if (outcome.scoreGained > 0) {
         sound.playMerge(outcome.scoreGained);
+        addScorePopup(outcome.scoreGained);
+        setScore((prev) => prev + outcome.scoreGained);
       } else {
         sound.playMove();
       }
 
-      impactParityRef.current = 1 - impactParityRef.current;
-      const parity = impactParityRef.current;
-      const finalMergedTiles = outcome.mergedTiles.map((t) =>
-        t.impactDir ? { ...t, impactParity: parity } : t
-      );
-
-      const token = ++moveTokenCounterRef.current;
-      const shouldWin = outcome.has2048 && !wonAcknowledged;
-      const isGameOver = !shouldWin && !canMove(finalMergedTiles);
-
-      pendingMoveRef.current = {
-        token,
-        snapshot,
-        mergedTiles: finalMergedTiles,
-        spawnedTile: outcome.spawnedTile,
-        scoreGained: outcome.scoreGained,
-        nextId: outcome.nextId,
-        rewards: outcome.rewards,
-        shouldWin,
-        isGameOver,
-      };
-
-      // Phase 1: ONLY update Board tiles! Header & PowerupBar stay skipped until Phase 2.
-      setTiles(outcome.slidingTiles);
-
-      // Schedule instant droplet fusion right at contact (58/70/78ms along 115ms slide)
-      // while leaving non-merging sibling slides completely untouched!
-      if (outcome.mergeEvents.length > 0) {
-        const byTouchTime = new Map<number, MergeEvent[]>();
-        for (const ev of outcome.mergeEvents) {
-          const list = byTouchTime.get(ev.touchMs) || [];
-          list.push(ev);
-          byTouchTime.set(ev.touchMs, list);
-        }
-
-        for (const [touchMs, batch] of byTouchTime.entries()) {
-          const mergeTimer = window.setTimeout(() => {
-            if (pendingMoveRef.current?.token !== token) return;
-            const targetUpdates = new Map(batch.map((b) => [b.targetId, b.mergedValue]));
-            const absorbedIds = new Set(batch.map((b) => b.absorbedId));
-
-            setTiles((prev) =>
-              prev.map((t) => {
-                const mergedVal = targetUpdates.get(t.id);
-                if (mergedVal !== undefined) {
-                  return {
-                    ...t,
-                    value: mergedVal,
-                    isMerged: true,
-                    isNew: false,
-                  };
-                }
-                if (absorbedIds.has(t.id)) {
-                  return {
-                    ...t,
-                    absorbed: true,
-                  };
-                }
-                return t;
-              })
-            );
-          }, touchMs);
-
-          mergeTimersRef.current.push(mergeTimer);
-        }
+      if (
+        outcome.rewards.undoEarned + outcome.rewards.swapEarned + outcome.rewards.removeEarned > 0
+      ) {
+        setPowerups((prev) => triggerRewardUnlock(prev, outcome.rewards));
       }
 
-      // Fallback timer guarantees Phase 2 runs cleanly even if transitions are disabled
-      timerRef.current = window.setTimeout(() => {
-        if (pendingMoveRef.current?.token === token) {
-          commitPendingPhase2();
-        }
-      }, SLIDE_FALLBACK_MS);
+      const shouldWin = outcome.has2048 && !wonAcknowledged;
+      const isGameOver = !shouldWin && !canMove(outcome.tiles);
+
+      if (shouldWin) {
+        pendingWinRef.current = true;
+        modalTimerRef.current = window.setTimeout(() => {
+          pendingWinRef.current = false;
+          setStatus('WON');
+          sound.playWin();
+          fireWinConfetti();
+        }, MODAL_REVEAL_DELAY_MS);
+      } else if (isGameOver) {
+        modalTimerRef.current = window.setTimeout(() => {
+          setIsGameOverDismissed(false);
+          setStatus('GAME_OVER');
+          sound.playGameOver();
+        }, MODAL_REVEAL_DELAY_MS);
+      }
+
+      // Remove already-faded deleted DOM nodes quietly after all CSS animations have settled
+      cleanupTimerRef.current = window.setTimeout(() => {
+        cleanupTimerRef.current = null;
+        setTiles((prev) => (prev.some((t) => t.deleted) ? prev.filter((t) => !t.deleted) : prev));
+      }, GHOST_CLEANUP_MS);
     },
     [
       tiles,
@@ -505,11 +352,10 @@ export function useGame() {
       nextId,
       score,
       activePowerup,
-      clearPendingTimer,
+      clearPendingTimers,
       pushSnapshot,
       addScorePopup,
       triggerRewardUnlock,
-      commitPendingPhase2,
     ]
   );
 
@@ -517,9 +363,9 @@ export function useGame() {
   const undo = useCallback(() => {
     if (powerups.undo <= 0 || undoHistory.length === 0) return;
 
-    clearPendingTimer();
-    pendingMoveRef.current = null;
+    clearPendingTimers();
     removePendingTilesRef.current = null;
+    pendingWinRef.current = false;
     setActivePowerup(null);
     setSwapFirstTileId(null);
 
@@ -534,11 +380,11 @@ export function useGame() {
     setNextId(lastSnapshot.nextId);
     setIsGameOverDismissed(false);
     sound.playMove();
-  }, [powerups.undo, undoHistory, clearPendingTimer]);
+  }, [powerups.undo, undoHistory, clearPendingTimers]);
 
   const togglePowerup = useCallback(
     (type: PowerupType) => {
-      if (pendingMoveRef.current !== null || removePendingTilesRef.current !== null) return;
+      if (removePendingTilesRef.current !== null) return;
 
       if (activePowerup === type) {
         setActivePowerup(null);
@@ -571,11 +417,7 @@ export function useGame() {
 
   const handleTileClick = useCallback(
     (tileId: number) => {
-      if (
-        !activePowerup ||
-        pendingMoveRef.current !== null ||
-        removePendingTilesRef.current !== null
-      ) {
+      if (!activePowerup || removePendingTilesRef.current !== null) {
         return;
       }
 
@@ -665,8 +507,8 @@ export function useGame() {
           )
         );
 
-        timerRef.current = window.setTimeout(() => {
-          timerRef.current = null;
+        removeTimerRef.current = window.setTimeout(() => {
+          removeTimerRef.current = null;
           removePendingTilesRef.current = null;
           setTiles(remaining);
           showNotice(
@@ -711,9 +553,9 @@ export function useGame() {
   }, []);
 
   const restart = useCallback(() => {
-    clearPendingTimer();
-    pendingMoveRef.current = null;
+    clearPendingTimers();
     removePendingTilesRef.current = null;
+    pendingWinRef.current = false;
 
     const initial = initBoard();
     setTiles(initial.tiles);
@@ -729,7 +571,7 @@ export function useGame() {
     setUnlockedFlash({});
     setIsGameOverDismissed(false);
     localStorage.removeItem(STORAGE_KEY_STATE);
-  }, [clearPendingTimer]);
+  }, [clearPendingTimers]);
 
   return {
     tiles,
@@ -745,11 +587,10 @@ export function useGame() {
     unlockedFlash,
     canUndo: powerups.undo > 0 && undoHistory.length > 0,
     canUseSwap: powerups.swap > 0 && purgeDeletedTiles(tiles).length >= 2,
-    canUseRemove: powerups.remove > 0 && tiles.length > 0,
+    canUseRemove: powerups.remove > 0 && purgeDeletedTiles(tiles).length > 0,
     showGameOverModal: status === 'GAME_OVER' && !isGameOverDismissed,
     isGameOverRescuing: status === 'GAME_OVER' && isGameOverDismissed,
     move,
-    handleSlideEnd,
     undo,
     togglePowerup,
     cancelPowerup,

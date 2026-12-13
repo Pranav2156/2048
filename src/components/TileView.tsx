@@ -27,8 +27,8 @@ export const TileView: React.FC<TileViewProps> = memo(
       isNew,
       isMerged,
       deleted,
-      absorbed,
       removing,
+      animDelayMs,
       impactDir,
       impactParity,
     } = tile;
@@ -44,9 +44,7 @@ export const TileView: React.FC<TileViewProps> = memo(
     const statusClass = removing
       ? 'tile-removing'
       : deleted
-      ? absorbed
-        ? 'tile-deleted tile-absorbed'
-        : 'tile-deleted'
+      ? 'tile-deleted'
       : isNew
       ? 'tile-new tile-appear'
       : isMerged
@@ -61,9 +59,15 @@ export const TileView: React.FC<TileViewProps> = memo(
 
     const positionClass = `tile-position-${row + 1}-${col + 1} tile-pos-${row}-${col}`;
 
+    const cssVars =
+      animDelayMs && animDelayMs > 0
+        ? ({ '--tile-delay': `${animDelayMs}ms` } as React.CSSProperties)
+        : undefined;
+
     return (
       <div
         className={`tile ${valueClass} ${fontScaleClass} ${positionClass} ${statusClass} ${interactiveClass} ${selectedClass} ${matchClass}`}
+        style={cssVars}
         data-value={value}
         aria-label={`Tile ${value}`}
         onClick={isInteractive && onSelect ? () => onSelect(id) : undefined}

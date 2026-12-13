@@ -9,19 +9,9 @@ export interface MilestoneRewards {
   removeEarned: number;
 }
 
-export interface MergeEvent {
-  touchMs: number;
-  targetId: number;
-  absorbedId: number;
-  mergedValue: number;
-}
-
 export interface MoveOutcome {
   moved: boolean;
-  slidingTiles: Tile[];
-  mergedTiles: Tile[];
-  mergeEvents: MergeEvent[];
-  spawnedTile: Tile | null;
+  tiles: Tile[]; // Single unified render list: moving survivors + sliding deleted sources + merged droplets + spawned tile
   scoreGained: number;
   nextId: number;
   has2048: boolean;
@@ -29,8 +19,8 @@ export interface MoveOutcome {
 }
 
 /**
- * Exact millisecond along our 115ms cubic-bezier(0.32, 0.08, 0.24, 1) slide
- * where merging tiles visually touch & overlap cleanly, firing droplet fusion instantaneously.
+ * Exact contact millisecond along our 115ms cubic-bezier(0.32, 0.08, 0.24, 1) glide
+ * where source droplets visually touch & coalesce cleanly on the GPU compositor thread.
  */
 export function getMergeTouchMs(pairDistance: number): number {
   if (pairDistance <= 1) return 58;
@@ -72,7 +62,11 @@ export function getBoardMatrix(tiles: Tile[]): (Tile | null)[][] {
 /**
  * Spawns a new tile in a random unoccupied cell.
  */
-export function spawnRandomTile(tiles: Tile[], nextId: number): { tile: Tile | null; nextId: number } {
+export function spawnRandomTile(
+  tiles: Tile[],
+  nextId: number,
+  animDelayMs = 0
+): { tile: Tile | null; nextId: number } {
   const matrix = getBoardMatrix(tiles);
   const emptyCells: { r: number; c: number }[] = [];
 
@@ -97,6 +91,7 @@ export function spawnRandomTile(tiles: Tile[], nextId: number): { tile: Tile | n
     row: chosen.r,
     col: chosen.c,
     isNew: true,
+    animDelayMs,
   };
 
   return { tile: newTile, nextId: nextId + 1 };
@@ -125,13 +120,15 @@ export function initBoard(): { tiles: Tile[]; nextId: number } {
 }
 
 /**
- * Executes a move in the given direction.
- * Preserves persistent tile IDs and monotonic ordering for silky GPU sliding transitions.
+ * Executes a move in ONE single deterministic pass (matching play2048.co architecture):
+ * sliding survivors, sliding source pairs (`deleted`), timed droplet merges (`animDelayMs`),
+ * impact collisions, and spawned tile are all committed once and executed purely on GPU compositor.
  */
 export function executeMove(
   currentTiles: Tile[],
   direction: Direction,
-  initialNextId: number
+  initialNextId: number,
+  impactParity = 0
 ): MoveOutcome {
   const activeTiles = currentTiles.filter((t) => !t.deleted && !t.removing);
   let nextId = initialNextId;
@@ -142,9 +139,7 @@ export function executeMove(
   let swapEarned = 0;
   let removeEarned = 0;
 
-  const slidingResult: Tile[] = [];
-  const mergedResult: Tile[] = [];
-  const mergeEvents: MergeEvent[] = [];
+  const resultTiles: Tile[] = [];
 
   const isHorizontal = direction === 'LEFT' || direction === 'RIGHT';
   const isForward = direction === 'RIGHT' || direction === 'DOWN';
@@ -162,9 +157,6 @@ export function executeMove(
 
     let targetSecondary = isForward ? BOARD_SIZE - 1 : 0;
     const step = isForward ? -1 : 1;
-
-    // Track last stationary/non-merged tile ahead so if an incoming tile collides into it,
-    // both receive a physical impact bounce reaction.
     let lineHadMotion = false;
 
     for (let i = 0; i < lineTiles.length; i++) {
@@ -177,7 +169,7 @@ export function executeMove(
 
         const distCurrent = Math.abs(current.row - targetRow) + Math.abs(current.col - targetCol);
         const distNext = Math.abs(next.row - targetRow) + Math.abs(next.col - targetCol);
-        const pairDistance = Math.max(distCurrent, distNext);
+        const touchMs = getMergeTouchMs(Math.max(distCurrent, distNext));
 
         const mergedValue = current.value * 2;
         scoreGained += mergedValue;
@@ -189,45 +181,40 @@ export function executeMove(
         else if (mergedValue === 256) swapEarned++;
         else if (mergedValue === 512) removeEarned++;
 
-        // Phase 1: both tiles slide cleanly to target
-        slidingResult.push({
+        // Both constituent tiles retain persistent IDs and slide into target together,
+        // fading right as the fused droplet emerges on top at exact touchMs
+        resultTiles.push({
           ...current,
           row: targetRow,
           col: targetCol,
+          deleted: true,
           isNew: false,
           isMerged: false,
-          absorbed: false,
+          animDelayMs: touchMs,
           impactDir: undefined,
         });
 
-        slidingResult.push({
+        resultTiles.push({
           ...next,
           row: targetRow,
           col: targetCol,
           deleted: true,
-          absorbed: false,
           isNew: false,
           isMerged: false,
+          animDelayMs: touchMs,
           impactDir: undefined,
         });
 
-        // Phase 2: survivor upgrades cleanly to mergedValue & triggers droplet merge
-        mergedResult.push({
-          ...current,
+        // Newly merged droplet tile emerges seamlessly at exact contact moment (touchMs)
+        resultTiles.push({
+          id: nextId++,
+          value: mergedValue,
           row: targetRow,
           col: targetCol,
-          value: mergedValue,
           isMerged: true,
           isNew: false,
-          absorbed: false,
+          animDelayMs: touchMs,
           impactDir: undefined,
-        });
-
-        mergeEvents.push({
-          touchMs: getMergeTouchMs(pairDistance),
-          targetId: current.id,
-          absorbedId: next.id,
-          mergedValue,
         });
 
         i++;
@@ -242,36 +229,31 @@ export function executeMove(
           lineHadMotion = true;
         }
 
-        // Sliding tile hits board edge or blocking tile -> impact bounce in swipe direction!
-        // Stationary lead tile at edge doesn't bounce unless a moving tile hits it (handled below).
-        const slidingTile: Tile = {
+        const movedTile: Tile = {
           ...current,
           row: targetRow,
           col: targetCol,
           isNew: false,
           isMerged: false,
-          impactDir: undefined,
-        };
-
-        const settledTile: Tile = {
-          ...slidingTile,
+          animDelayMs: didTileMove ? 96 : 0,
           impactDir: didTileMove ? direction : undefined,
+          impactParity: didTileMove ? impactParity : undefined,
         };
 
-        // Mark preceding stationary non-merged tile ahead if this moving tile collided into it
-        if (didTileMove && mergedResult.length > 0 && lineHadMotion) {
-          const prevTile = mergedResult[mergedResult.length - 1];
+        // Mark preceding stationary non-merged tile if this moving tile collided into it
+        if (didTileMove && resultTiles.length > 0 && lineHadMotion) {
+          const prevTile = resultTiles[resultTiles.length - 1];
           const isSameLineAhead = isHorizontal
             ? prevTile.row === targetRow && Math.abs(prevTile.col - targetCol) === 1
             : prevTile.col === targetCol && Math.abs(prevTile.row - targetRow) === 1;
-          if (isSameLineAhead && !prevTile.isMerged && !prevTile.impactDir) {
+          if (isSameLineAhead && !prevTile.deleted && !prevTile.isMerged && !prevTile.impactDir) {
             prevTile.impactDir = direction;
+            prevTile.animDelayMs = 96;
+            prevTile.impactParity = impactParity;
           }
         }
 
-        slidingResult.push(slidingTile);
-        mergedResult.push(settledTile);
-
+        resultTiles.push(movedTile);
         targetSecondary += step;
       }
     }
@@ -280,10 +262,7 @@ export function executeMove(
   if (!moved) {
     return {
       moved: false,
-      slidingTiles: currentTiles,
-      mergedTiles: currentTiles,
-      mergeEvents: [],
-      spawnedTile: null,
+      tiles: currentTiles,
       scoreGained: 0,
       nextId: initialNextId,
       has2048: false,
@@ -291,22 +270,18 @@ export function executeMove(
     };
   }
 
-  const spawnRes = spawnRandomTile(mergedResult, nextId);
+  const spawnRes = spawnRandomTile(resultTiles, nextId, 95);
   if (spawnRes.tile) {
-    mergedResult.push(spawnRes.tile);
+    resultTiles.push(spawnRes.tile);
     nextId = spawnRes.nextId;
   }
 
   // Strictly maintain monotonic ID order so React never scrambles DOM nodes via insertBefore
-  slidingResult.sort((a, b) => a.id - b.id);
-  mergedResult.sort((a, b) => a.id - b.id);
+  resultTiles.sort((a, b) => a.id - b.id);
 
   return {
     moved: true,
-    slidingTiles: slidingResult,
-    mergedTiles: mergedResult,
-    mergeEvents,
-    spawnedTile: spawnRes.tile,
+    tiles: resultTiles,
     scoreGained,
     nextId,
     has2048,
@@ -324,7 +299,7 @@ export function purgeDeletedTiles(tiles: Tile[]): Tile[] {
       ...t,
       isNew: false,
       isMerged: false,
-      absorbed: false,
+      animDelayMs: undefined,
       impactDir: undefined,
     }));
 }

@@ -16,8 +16,8 @@ export interface Tile {
   isNew?: boolean;
   isMerged?: boolean;
   deleted?: boolean;
-  absorbed?: boolean;
   removing?: boolean;
+  animDelayMs?: number;
   impactDir?: Direction;
   impactParity?: number; // Toggles 0/1 so consecutive blocked wall bumps always replay CSS keyframes
 }
