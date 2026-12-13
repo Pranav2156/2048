@@ -22,8 +22,8 @@ import { fireWinConfetti } from '../utils/confetti';
 const STORAGE_KEY_STATE = '2048_game_state_v1';
 const STORAGE_KEY_BEST = '2048_best_score_v1';
 
-const MODAL_REVEAL_DELAY_MS = 220;
-const GHOST_CLEANUP_MS = 320;
+const MODAL_REVEAL_DELAY_MS = 235;
+const GHOST_CLEANUP_MS = 340;
 const REMOVE_DURATION_MS = 150;
 const MAX_UNDO_HISTORY = 10;
 

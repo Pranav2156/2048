@@ -19,13 +19,13 @@ export interface MoveOutcome {
 }
 
 /**
- * Exact contact millisecond along our 115ms cubic-bezier(0.32, 0.08, 0.24, 1) glide
+ * Exact contact millisecond along our 130ms cubic-bezier(0.36, 0.05, 0.36, 1) glide
  * where source droplets visually touch & coalesce cleanly on the GPU compositor thread.
  */
 export function getMergeTouchMs(pairDistance: number): number {
-  if (pairDistance <= 1) return 58;
-  if (pairDistance === 2) return 70;
-  return 78;
+  if (pairDistance <= 1) return 65;
+  if (pairDistance === 2) return 82;
+  return 92;
 }
 
 /**
@@ -235,7 +235,7 @@ export function executeMove(
           col: targetCol,
           isNew: false,
           isMerged: false,
-          animDelayMs: didTileMove ? 96 : 0,
+          animDelayMs: didTileMove ? 112 : 0,
           impactDir: didTileMove ? direction : undefined,
           impactParity: didTileMove ? impactParity : undefined,
         };
@@ -248,7 +248,7 @@ export function executeMove(
             : prevTile.col === targetCol && Math.abs(prevTile.row - targetRow) === 1;
           if (isSameLineAhead && !prevTile.deleted && !prevTile.isMerged && !prevTile.impactDir) {
             prevTile.impactDir = direction;
-            prevTile.animDelayMs = 96;
+            prevTile.animDelayMs = 112;
             prevTile.impactParity = impactParity;
           }
         }
@@ -270,7 +270,7 @@ export function executeMove(
     };
   }
 
-  const spawnRes = spawnRandomTile(resultTiles, nextId, 95);
+  const spawnRes = spawnRandomTile(resultTiles, nextId, 110);
   if (spawnRes.tile) {
     resultTiles.push(spawnRes.tile);
     nextId = spawnRes.nextId;

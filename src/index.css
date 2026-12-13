@@ -683,7 +683,7 @@ html, body {
   z-index: 10;
   --tile-aura: 0 0 0 transparent;
   background-color: transparent;
-  transition: transform 115ms cubic-bezier(0.32, 0.08, 0.24, 1);
+  transition: transform 130ms cubic-bezier(0.36, 0.05, 0.36, 1);
   will-change: transform;
   backface-visibility: hidden;
 }
@@ -771,8 +771,8 @@ html, body {
     inset 0 2px 0 rgba(255, 255, 255, 0.36),
     inset 1px 0 0 rgba(255, 255, 255, 0.14),
     inset -1px 0 0 rgba(0, 0, 0, 0.18),
-    inset 0 -5px 0 rgba(0, 0, 0, 0.32),
-    0 5px 10px rgba(0, 0, 0, 0.28),
+    inset 0 -4.5px 0 rgba(0, 0, 0, 0.32),
+    0 3px 6px rgba(0, 0, 0, 0.24),
     var(--tile-aura);
   text-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.16);
   line-height: 1;
@@ -796,8 +796,7 @@ html, body {
 
 .tile.tile-appear .tile-inner,
 .tile.tile-new .tile-inner {
-  will-change: transform, opacity;
-  animation: dropletAppear 145ms cubic-bezier(0.16, 1, 0.3, 1) var(--tile-delay, 95ms) both;
+  animation: dropletAppear 145ms cubic-bezier(0.16, 1, 0.3, 1) var(--tile-delay, 110ms) both;
 }
 
 /* Water Droplet Combining Fusion Animation (GPU-Delayed to Exact Contact Instant) */
@@ -831,8 +830,7 @@ html, body {
 
 .tile.tile-pop .tile-inner,
 .tile.tile-merged .tile-inner {
-  will-change: transform, opacity;
-  animation: dropletMerge 155ms cubic-bezier(0.16, 1, 0.3, 1) var(--tile-delay, 70ms) both;
+  animation: dropletMerge 155ms cubic-bezier(0.16, 1, 0.3, 1) var(--tile-delay, 75ms) both;
 }
 
 /* Source tiles sliding into target dissolve cleanly underneath the emerging merged droplet */
@@ -851,8 +849,7 @@ html, body {
 }
 
 .tile.tile-deleted .tile-inner {
-  will-change: opacity;
-  animation: ghostDissolve 30ms linear var(--tile-delay, 70ms) both;
+  animation: ghostDissolve 30ms linear var(--tile-delay, 75ms) both;
 }
 
 /* Remove all same-number powerup vanish animation */
