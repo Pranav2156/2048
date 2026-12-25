@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /leaderboard/{userId} {
+      allow read: if true;
+
+      function isValidEntry() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['alias', 'score', 'maxTile', 'usedPowerups', 'updatedAt'])
+          && d.alias is string
+          && d.alias.size() >= 2
+          && d.alias.size() <= 16
+          && d.score is int
+          && d.score > 0
+          && d.score <= 4000000
+          && d.score % 2 == 0
+          && d.maxTile is int
+          && d.maxTile >= 2
+          && d.maxTile <= 131072
+          && d.usedPowerups is int
+          && d.usedPowerups >= 0
+          && d.usedPowerups <= 500
+          && d.updatedAt == request.time;
+      }
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && isValidEntry();
+
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && isValidEntry()
+        && (
+          request.resource.data.score > resource.data.score
+          || (
+            request.resource.data.score == resource.data.score
+            && request.resource.data.usedPowerups <= resource.data.usedPowerups
+          )
+        );
+    }
+  }
+}
