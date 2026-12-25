@@ -8,6 +8,7 @@ import { WinModal } from './components/WinModal';
 import { GameOverModal } from './components/GameOverModal';
 import { ThemeSelector } from './components/ThemeSelector';
 import { HowToPlayModal } from './components/HowToPlayModal';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { MobileControls } from './components/MobileControls';
 import { THEMES } from './themes/themes';
 import { ThemeId } from './types';
@@ -23,15 +24,18 @@ export const App: React.FC = () => {
 
   const [isThemeOpen, setIsThemeOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
   const [showDpad, setShowDpad] = useState<boolean>(false);
 
   const {
     tiles,
     score,
     bestScore,
+    maxTile,
     status,
     scorePopups,
     powerups,
+    powerupsUsedCount,
     activePowerup,
     swapFirstTileId,
     powerupNotice,
@@ -70,11 +74,17 @@ export const App: React.FC = () => {
     onUndo: undo,
     onRestart: restart,
     onCancelPowerup: cancelPowerup,
-    enabled: !isThemeOpen && !isHelpOpen && activePowerup === null && !showGameOverModal,
+    enabled:
+      !isThemeOpen &&
+      !isHelpOpen &&
+      !isLeaderboardOpen &&
+      activePowerup === null &&
+      !showGameOverModal,
   });
 
   const hasBoardPowerup = powerups.swap > 0 || powerups.remove > 0;
   const openThemeModal = useCallback(() => setIsThemeOpen(true), []);
+  const openLeaderboardModal = useCallback(() => setIsLeaderboardOpen(true), []);
   const openHelpModal = useCallback(() => setIsHelpOpen(true), []);
 
   return (
@@ -87,6 +97,7 @@ export const App: React.FC = () => {
           scorePopups={scorePopups}
           currentTheme={themeId}
           onOpenTheme={openThemeModal}
+          onOpenLeaderboard={openLeaderboardModal}
           onOpenHelp={openHelpModal}
           onRestart={restart}
         />
@@ -132,11 +143,14 @@ export const App: React.FC = () => {
             <GameOverModal
               score={score}
               bestScore={bestScore}
+              maxTile={maxTile}
+              powerupsUsedCount={powerupsUsedCount}
               canUndo={canUndo}
               hasBoardPowerup={hasBoardPowerup}
               onRestart={restart}
               onUndo={undo}
               onUsePowerup={dismissGameOverForPowerup}
+              onOpenLeaderboard={openLeaderboardModal}
             />
           )}
         </main>
@@ -173,6 +187,15 @@ export const App: React.FC = () => {
         onSelectTheme={setThemeId}
         isOpen={isThemeOpen}
         onClose={() => setIsThemeOpen(false)}
+      />
+
+      {/* Global Leaderboard Modal */}
+      <LeaderboardModal
+        isOpen={isLeaderboardOpen}
+        onClose={() => setIsLeaderboardOpen(false)}
+        currentScore={score}
+        maxTile={maxTile}
+        powerupsUsedCount={powerupsUsedCount}
       />
 
       {/* How to Play Modal */}

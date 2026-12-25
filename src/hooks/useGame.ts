@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Direction,
   GameSnapshot,
@@ -43,6 +43,7 @@ function saveGameState(state: {
   wonAcknowledged: boolean;
   nextId: number;
   powerups: PowerupCounts;
+  powerupsUsedCount: number;
 }): void {
   localStorage.setItem(
     STORAGE_KEY_STATE,
@@ -53,6 +54,7 @@ function saveGameState(state: {
       wonAcknowledged: state.wonAcknowledged,
       nextId: state.nextId,
       powerups: state.powerups,
+      powerupsUsedCount: state.powerupsUsedCount,
     })
   );
 }
@@ -80,6 +82,7 @@ export function useGame() {
   const [scorePopups, setScorePopups] = useState<ScorePopup[]>([]);
   const [undoHistory, setUndoHistory] = useState<GameSnapshot[]>([]);
   const [powerups, setPowerups] = useState<PowerupCounts>({ ...INITIAL_POWERUPS });
+  const [powerupsUsedCount, setPowerupsUsedCount] = useState<number>(0);
   const [activePowerup, setActivePowerup] = useState<PowerupType | null>(null);
   const [swapFirstTileId, setSwapFirstTileId] = useState<number | null>(null);
   const [powerupNotice, setPowerupNotice] = useState<string | null>(null);
@@ -176,6 +179,11 @@ export function useGame() {
           setWonAcknowledged(parsed.wonAcknowledged || false);
           setNextId(parsed.nextId || 100);
           setPowerups(sanitizePowerups(parsed.powerups));
+          setPowerupsUsedCount(
+            typeof parsed.powerupsUsedCount === 'number' && parsed.powerupsUsedCount >= 0
+              ? Math.floor(parsed.powerupsUsedCount)
+              : 0
+          );
           return;
         }
       } catch {
@@ -195,6 +203,7 @@ export function useGame() {
     wonAcknowledged,
     nextId,
     powerups,
+    powerupsUsedCount,
   });
   latestStateRef.current = {
     tiles,
@@ -203,9 +212,9 @@ export function useGame() {
     wonAcknowledged,
     nextId,
     powerups,
+    powerupsUsedCount,
   };
 
-  // Idle-debounced storage write (350ms) so zero JSON serialization ever blocks active slides
   useEffect(() => {
     if (skipNextPersistRef.current) {
       skipNextPersistRef.current = false;
@@ -216,11 +225,19 @@ export function useGame() {
     }
     const persistTimer = window.setTimeout(() => {
       if (removePendingTilesRef.current !== null) return;
-      saveGameState({ tiles, score, status, wonAcknowledged, nextId, powerups });
+      saveGameState({
+        tiles,
+        score,
+        status,
+        wonAcknowledged,
+        nextId,
+        powerups,
+        powerupsUsedCount,
+      });
     }, PERSIST_IDLE_MS);
 
     return () => window.clearTimeout(persistTimer);
-  }, [tiles, score, status, wonAcknowledged, nextId, powerups]);
+  }, [tiles, score, status, wonAcknowledged, nextId, powerups, powerupsUsedCount]);
 
   useEffect(() => {
     const flushState = () => {
@@ -384,6 +401,7 @@ export function useGame() {
     const lastSnapshot = undoHistory[undoHistory.length - 1];
     setUndoHistory((prev) => prev.slice(0, -1));
     setPowerups((prev) => ({ ...prev, undo: Math.max(0, prev.undo - 1) }));
+    setPowerupsUsedCount((prev) => prev + 1);
 
     setTiles(lastSnapshot.tiles);
     setScore(lastSnapshot.score);
@@ -474,6 +492,7 @@ export function useGame() {
           .sort((a, b) => a.id - b.id);
 
         setPowerups((prev) => ({ ...prev, swap: Math.max(0, prev.swap - 1) }));
+        setPowerupsUsedCount((prev) => prev + 1);
         setTiles(swappedTiles);
         setActivePowerup(null);
         setSwapFirstTileId(null);
@@ -508,6 +527,7 @@ export function useGame() {
         });
 
         setPowerups((prev) => ({ ...prev, remove: Math.max(0, prev.remove - 1) }));
+        setPowerupsUsedCount((prev) => prev + 1);
         setActivePowerup(null);
         setSwapFirstTileId(null);
         sound.playMerge(targetValue);
@@ -577,6 +597,7 @@ export function useGame() {
     setWonAcknowledged(false);
     setUndoHistory([]);
     setPowerups({ ...INITIAL_POWERUPS });
+    setPowerupsUsedCount(0);
     setActivePowerup(null);
     setSwapFirstTileId(null);
     setPowerupNotice(null);
@@ -585,14 +606,21 @@ export function useGame() {
     localStorage.removeItem(STORAGE_KEY_STATE);
   }, [clearPendingTimers]);
 
+  const maxTile = useMemo(
+    () => tiles.reduce((max, t) => (!t.deleted && t.value > max ? t.value : max), 2),
+    [tiles]
+  );
+
   return {
     tiles,
     score,
     bestScore,
+    maxTile,
     status,
     wonAcknowledged,
     scorePopups,
     powerups,
+    powerupsUsedCount,
     activePowerup,
     swapFirstTileId,
     powerupNotice,

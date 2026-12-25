@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Environment files (keep .env.example template tracked)
+.env
+.env.*
+!.env.example
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

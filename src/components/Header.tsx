@@ -5,6 +5,7 @@ import {
   VolumeOffIcon3D,
   HelpIcon3D,
   RestartIcon3D,
+  TrophyIcon3D,
 } from './Icons3D';
 import { ScorePopup, ThemeId } from '../types';
 import { ScoreBubble } from './ScoreBubble';
@@ -17,6 +18,7 @@ interface HeaderProps {
   scorePopups: ScorePopup[];
   currentTheme: ThemeId;
   onOpenTheme: () => void;
+  onOpenLeaderboard: () => void;
   onOpenHelp: () => void;
   onRestart: () => void;
 }
@@ -27,6 +29,7 @@ export const Header: React.FC<HeaderProps> = memo(({
   scorePopups,
   currentTheme,
   onOpenTheme,
+  onOpenLeaderboard,
   onOpenHelp,
   onRestart,
 }) => {
@@ -75,6 +78,16 @@ export const Header: React.FC<HeaderProps> = memo(({
           >
             <PaletteIcon3D size={19} />
             <span className="btn-label-desktop">Theme</span>
+          </button>
+
+          <button
+            className="btn btn-action"
+            onClick={onOpenLeaderboard}
+            title="Global Leaderboard"
+            aria-label="Global Leaderboard"
+          >
+            <TrophyIcon3D size={19} />
+            <span className="btn-label-desktop">Ranks</span>
           </button>
 
           <button

@@ -10,7 +10,7 @@ An ultra-smooth, 3D-styled, responsive, and themeable implementation of **2048**
   - Each move commits in a single React pass so the browser's GPU compositor executes every slide (`translate3d`), water-droplet merge fusion, edge/collision recoil, and spawn bloom at 60/120+ FPS without mid-animation main-thread stalls.
   - Strictly persistent tile IDs and monotonic DOM ordering guarantee smooth continuous sliding without transition cancellation.
   - Water-droplet combining animation (`dropletMerge`) triggers seamlessly right on contact (`58–78ms`), paired with subtle wall/tile collision recoil and blocked-move edge nudges.
-  - Non-blocking passive **Pointer Events** (`touch-action: none`) make phone swipes as crisp and responsive as keyboard inputs.
+  - Synchronous **Touch Gestures** (`touch-action: none` + `flushSync`) align mobile swipes directly with vsync just like keyboard inputs.
 
 - **🧱 3D Sculpted Tiles & Custom 3D UI Icons**
   - Beveled 3D tile blocks with directional top-left surface lighting, extruded bottom depth, grounded shadows, and recessed 3D board wells.
@@ -28,17 +28,18 @@ An ultra-smooth, 3D-styled, responsive, and themeable implementation of **2048**
   - **Dark Palettes (7)**: Cyberpunk Neon, Synthwave 80s, Midnight OLED, Abyssal Ocean, Obsidian Lava, Royal Emerald, and Cosmic Nebula.
   - Built-in **All / Light / Dark** filter tabs, live 3D color swatch previews, and persistent theme saving in `localStorage`.
 
-- **🏆 2048 Milestone Greeting & Celebration**
+- **🏆 Global Alias Leaderboard & 2048 Celebration**
   - Celebratory confetti burst (`canvas-confetti`) and arpeggio fanfare when forming **2048**, plus an interactive prompt to **Keep Playing** or start a **New Game**.
+  - Optional alias-only **Global Leaderboard** powered by **Firebase Anonymous Auth + Cloud Firestore** (`All Runs`, `Pure Classic`, and `Power-Ups` filters, lazily loaded so gameplay stays fast).
 
 - **📱 Responsive Controls & Scaling**
   - Fluid board math (`clamp()` & `calc()`) scaling from `320px` mobile screens to desktop displays.
-  - **Phone & Touch**: Instant pointer swipes (`touch-action: none`) plus optional on-screen **3D Touch D-Pad** toggle.
+  - **Phone & Touch**: Instant vsync-aligned touch swipes (`touch-action: none`) plus optional on-screen **3D Touch D-Pad** toggle.
   - **Keyboard**: Arrow keys (`↑ ↓ ← →`), `WASD`, Vim (`H J K L`), `Z` / `Ctrl+Z` (Undo), `R` (Restart), and `Esc` (Cancel power-up targeting or close dialogs).
 
 - **🔊 Web Audio API Sound Effects & Idle Persistence**
   - Synthesized move swoosh, pitch-scaled merge chimes, win fanfare, and game-over tones with mute persistence.
-  - Idle-debounced `localStorage` saving (plus `beforeunload` flush) preserves board state, power-up charges, score, and best score with zero mid-move frame hitching.
+  - Idle-debounced `localStorage` saving (`1000ms` plus `beforeunload` / `pagehide` / `visibilitychange` flush) preserves board state, power-up charges, score, and best score with zero mid-swipe lag.
 
 ---
 
@@ -49,19 +50,23 @@ An ultra-smooth, 3D-styled, responsive, and themeable implementation of **2048**
 npm install
 ```
 
-### 2. Start Local Development Server
+### 2. Optional: Configure Global Leaderboard (Firebase)
+1. In Firebase Console, enable **Anonymous** sign-in and create a **Cloud Firestore** database using the rules in [firestore.rules](firestore.rules).
+2. Copy `.env.example` to `.env` and fill in your `VITE_FIREBASE_*` keys.
+
+### 3. Start Local Development Server
 ```bash
 npm run dev
 ```
 Open `http://localhost:5173` in your browser.
 
-### 3. Build for Production (GitHub Pages `docs/`)
+### 4. Build for Production (GitHub Pages `docs/`)
 ```bash
 npm run build
 ```
-Vite builds static assets with relative `./` paths directly into [docs/](file:///home/pranav/Documents/2048/docs), ready for **GitHub Pages → Deploy from a branch (`main` / `/docs`)**.
+Vite builds static assets with relative `./` paths directly into [docs/](docs/), ready for **GitHub Pages → Deploy from a branch (`main` / `/docs`)**.
 
-### 4. Preview Production Build
+### 5. Preview Production Build
 ```bash
 npm run preview
 ```
@@ -77,10 +82,11 @@ npm run preview
 ├── src/
 │   ├── components/
 │   │   ├── Board.tsx             # 4x4 recessed grid & tile interaction layer
-│   │   ├── GameOverModal.tsx     # Game Over summary with Undo / Power-Up rescue
-│   │   ├── Header.tsx            # Scores, theme badge, global actions
+│   │   ├── GameOverModal.tsx     # Game Over summary, score submit & rescue actions
+│   │   ├── Header.tsx            # Scores, theme badge, leaderboard & global actions
 │   │   ├── HowToPlayModal.tsx    # Guide, power-up rules & keyboard shortcuts
 │   │   ├── Icons3D.tsx           # Custom sculptural 3D SVG icon library
+│   │   ├── LeaderboardModal.tsx  # Firebase alias leaderboard modal & filters
 │   │   ├── MobileControls.tsx    # Optional 3D touch D-pad
 │   │   ├── PowerupBar.tsx        # Undo (128), Swap (256), Remove # (512) toolbar
 │   │   ├── ScoreBubble.tsx       # Floating +points popup
@@ -92,17 +98,21 @@ npm run preview
 │   ├── hooks/
 │   │   ├── useGame.ts            # State machine (moves, power-ups, undo, storage)
 │   │   ├── useKeyboard.ts        # Desktop keyboard listener
-│   │   └── useTouchGesture.ts    # Passive Pointer swipe gesture handler
+│   │   └── useTouchGesture.ts    # Synced touch/mouse swipe gesture handler
 │   ├── themes/
 │   │   └── themes.ts             # 16 Light & Dark theme color definitions
 │   ├── utils/
 │   │   ├── confetti.ts           # Win confetti explosion
+│   │   ├── leaderboard.ts        # Lazy-loaded Firebase Auth & Firestore client
 │   │   └── sound.ts              # Web Audio API sound generator
 │   ├── App.tsx                   # Main layout & theme synchronization
 │   ├── index.css                 # CSS variables, 3D styles & compositor keyframes
 │   ├── main.tsx                  # React DOM mount point
-│   └── types.ts                  # TypeScript types & interfaces
-├── .gitignore                    # Standard Git ignore rules
+│   ├── types.ts                  # TypeScript types & interfaces
+│   └── vite-env.d.ts             # Vite & VITE_FIREBASE_* env type definitions
+├── .env.example                  # Template for Firebase Web App env vars
+├── .gitignore                    # Standard Git, .env & tsbuildinfo ignore rules
+├── firestore.rules               # Firestore security rules for anonymous leaderboard
 ├── index.html                    # HTML template & viewport configuration
 ├── package.json
 ├── tsconfig.json
