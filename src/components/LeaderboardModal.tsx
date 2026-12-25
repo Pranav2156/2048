@@ -106,6 +106,13 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
   const handleSaveAlias = async () => {
     const clean = sanitizeAlias(alias);
+    if (clean.toLowerCase() === 'anonymous') {
+      setFeedback({
+        type: 'error',
+        text: '"Anonymous" is reserved for unnamed players. Pick a unique name.',
+      });
+      return;
+    }
     if (!isValidAlias(clean)) {
       setFeedback({ type: 'error', text: 'Alias must be 2–16 characters.' });
       return;
@@ -113,18 +120,23 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     setSubmitting(true);
     setFeedback(null);
     try {
-      const ok = await renameLeaderboardAlias(clean);
-      setAlias(clean);
-      if (ok) {
-        setFeedback({ type: 'success', text: `Alias saved as "${clean}".` });
-        if (configured) {
+      const res = await renameLeaderboardAlias(clean);
+      if (res.ok) {
+        setAlias(clean);
+        setFeedback({
+          type: 'success',
+          text: res.syncedToBoard
+            ? `Updated your name to "${clean}".`
+            : `Name "${clean}" is available and saved for your next score.`,
+        });
+        if (configured && res.syncedToBoard) {
           await loadEntries(filter);
         }
       } else {
-        setFeedback({ type: 'error', text: 'Saved locally, failed syncing rename.' });
+        setFeedback({ type: 'error', text: res.error || 'Could not save unique alias.' });
       }
     } catch {
-      setFeedback({ type: 'error', text: 'Saved locally, server unavailable.' });
+      setFeedback({ type: 'error', text: 'Server unavailable while checking alias.' });
     } finally {
       setSubmitting(false);
     }

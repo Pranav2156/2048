@@ -18,18 +18,28 @@ export interface SubmitScorePayload {
   score: number;
   maxTile: number;
   usedPowerups: number;
+  allowAnonymousFallback?: boolean;
 }
 
 export interface SubmitScoreResult {
   ok: boolean;
   isNewBest: boolean;
+  aliasConflict?: boolean;
+  conflictedAlias?: string;
   entry?: LeaderboardEntry;
+  error?: string;
+}
+
+export interface RenameAliasResult {
+  ok: boolean;
+  syncedToBoard?: boolean;
   error?: string;
 }
 
 const STORAGE_KEY_PLAYER_ID = '2048_player_id_v1';
 const STORAGE_KEY_ALIAS = '2048_player_alias_v1';
 const LEADERBOARD_COLLECTION = 'leaderboard';
+const USERNAMES_COLLECTION = 'usernames';
 
 function getFirebaseConfig() {
   return {
@@ -81,7 +91,7 @@ function getFirebaseServices(): Promise<FirebaseBundle> {
 
 export function sanitizeAlias(raw: string): string {
   return raw
-    .replace(/[<>]/g, '')
+    .replace(/[<>/]/g, '')
     .replace(/[\u0000-\u001F\u007F]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -90,7 +100,20 @@ export function sanitizeAlias(raw: string): string {
 
 export function isValidAlias(alias: string): boolean {
   const clean = sanitizeAlias(alias);
-  return clean.length >= 2 && clean.length <= 16;
+  return (
+    clean.length >= 2 &&
+    clean.length <= 16 &&
+    clean.toLowerCase() !== 'anonymous' &&
+    !/^\.+$/.test(clean)
+  );
+}
+
+function normalizeUsernameKey(alias: string): string {
+  const clean = sanitizeAlias(alias);
+  if (!clean || clean.toLowerCase() === 'anonymous' || /^\.+$/.test(clean)) {
+    return '';
+  }
+  return clean.toLowerCase();
 }
 
 export function getLeaderboardRunKey(
@@ -201,6 +224,12 @@ export async function fetchLeaderboard(
   };
 }
 
+class UsernameTakenError extends Error {
+  constructor(alias: string) {
+    super(`Username "${alias}" is already taken. Please choose another.`);
+  }
+}
+
 export async function submitLeaderboardScore(
   payload: SubmitScorePayload
 ): Promise<SubmitScoreResult> {
@@ -213,16 +242,26 @@ export async function submitLeaderboardScore(
   }
 
   const rawAlias = sanitizeAlias(payload.alias ?? '');
-  if (rawAlias.length === 1) {
+  if (rawAlias.length === 1 || /^\.+$/.test(rawAlias)) {
     return {
       ok: false,
       isNewBest: false,
       error: 'Alias must be 2 to 16 characters.',
     };
   }
+  if (rawAlias && rawAlias.toLowerCase() === 'anonymous' && !payload.allowAnonymousFallback) {
+    return {
+      ok: false,
+      isNewBest: false,
+      error: '"Anonymous" is reserved for unnamed players. Pick a unique name.',
+    };
+  }
 
   const storedAlias = getStoredAlias();
-  const cleanAlias = rawAlias || storedAlias || 'Anonymous';
+  const requestedAlias =
+    (rawAlias && rawAlias.toLowerCase() !== 'anonymous' ? rawAlias : '') ||
+    (storedAlias && storedAlias.toLowerCase() !== 'anonymous' ? storedAlias : '') ||
+    'Anonymous';
 
   const score = Math.floor(payload.score);
   const usedPowerups = Math.max(0, Math.floor(payload.usedPowerups));
@@ -236,10 +275,6 @@ export async function submitLeaderboardScore(
     };
   }
 
-  if (rawAlias && rawAlias.toLowerCase() !== 'anonymous') {
-    setStoredAlias(rawAlias);
-  }
-
   try {
     const services = await getFirebaseServices();
     const { db, fsMod } = services;
@@ -247,11 +282,69 @@ export async function submitLeaderboardScore(
     const userRef = fsMod.doc(db, LEADERBOARD_COLLECTION, uid);
 
     const outcome = await fsMod.runTransaction(db, async (tx) => {
+      // Perform all reads before any writes (required by Firestore transactions)
       const snap = await tx.get(userRef);
+      const prev = snap.exists() ? toLeaderboardEntry(uid, snap.data()) : null;
 
-      if (!snap.exists()) {
+      let finalAlias = requestedAlias;
+      let aliasConflict = false;
+      let conflictedAlias: string | undefined;
+
+      const requestedKey = normalizeUsernameKey(requestedAlias);
+      const oldKey = prev ? normalizeUsernameKey(prev.alias) : '';
+
+      const requestedClaimRef = requestedKey
+        ? fsMod.doc(db, USERNAMES_COLLECTION, requestedKey)
+        : null;
+      const oldClaimRef =
+        oldKey && oldKey !== requestedKey
+          ? fsMod.doc(db, USERNAMES_COLLECTION, oldKey)
+          : null;
+
+      const requestedClaimSnap = requestedClaimRef ? await tx.get(requestedClaimRef) : null;
+      const oldClaimSnap = oldClaimRef ? await tx.get(oldClaimRef) : null;
+
+      const isTakenByOther = Boolean(
+        requestedKey &&
+          requestedClaimSnap &&
+          requestedClaimSnap.exists() &&
+          requestedClaimSnap.data().uid !== uid
+      );
+
+      if (isTakenByOther) {
+        if (!payload.allowAnonymousFallback) {
+          throw new UsernameTakenError(requestedAlias);
+        }
+        aliasConflict = true;
+        conflictedAlias = requestedAlias;
+        // Preserve already-verified existing alias if owned by this uid, else save cleanly as Anonymous
+        finalAlias =
+          prev && oldKey && oldClaimSnap?.exists() && oldClaimSnap.data().uid === uid
+            ? prev.alias
+            : 'Anonymous';
+      }
+
+      const finalKey = normalizeUsernameKey(finalAlias);
+
+      if (oldClaimRef && oldClaimSnap?.exists() && oldClaimSnap.data().uid === uid && finalKey !== oldKey) {
+        tx.delete(oldClaimRef);
+      }
+
+      if (
+        finalKey &&
+        finalKey === requestedKey &&
+        requestedClaimRef &&
+        (!requestedClaimSnap || !requestedClaimSnap.exists())
+      ) {
+        tx.set(requestedClaimRef, {
+          uid,
+          updatedAt: fsMod.serverTimestamp(),
+        });
+      }
+
+      if (!prev) {
         tx.set(userRef, {
-          alias: cleanAlias,
+          alias: finalAlias,
           score,
           maxTile,
           usedPowerups,
@@ -259,9 +352,11 @@ export async function submitLeaderboardScore(
         });
         return {
           isNewBest: true,
+          aliasConflict,
+          conflictedAlias,
           entry: {
             playerId: uid,
-            alias: cleanAlias,
+            alias: finalAlias,
             score,
             maxTile,
             usedPowerups,
@@ -270,7 +365,6 @@ export async function submitLeaderboardScore(
         };
       }
 
-      const prev = toLeaderboardEntry(uid, snap.data());
       const isBetterScore =
         score > prev.score ||
         (score === prev.score && usedPowerups < prev.usedPowerups);
@@ -280,7 +374,7 @@ export async function submitLeaderboardScore(
       const finalPowerups = isBetterScore ? usedPowerups : prev.usedPowerups;
 
       tx.update(userRef, {
-        alias: cleanAlias,
+        alias: finalAlias,
         score: finalScore,
         maxTile: finalTile,
         usedPowerups: finalPowerups,
@@ -289,9 +383,11 @@ export async function submitLeaderboardScore(
 
       return {
         isNewBest: isBetterScore,
+        aliasConflict,
+        conflictedAlias,
         entry: {
           playerId: uid,
-          alias: cleanAlias,
+          alias: finalAlias,
           score: finalScore,
           maxTile: finalTile,
           usedPowerups: finalPowerups,
@@ -300,9 +396,17 @@ export async function submitLeaderboardScore(
       };
     });
 
+    if (outcome.aliasConflict) {
+      localStorage.removeItem(STORAGE_KEY_ALIAS);
+    } else if (outcome.entry.alias.toLowerCase() !== 'anonymous') {
+      setStoredAlias(outcome.entry.alias);
+    }
+
     return {
       ok: true,
       isNewBest: outcome.isNewBest,
+      aliasConflict: outcome.aliasConflict,
+      conflictedAlias: outcome.conflictedAlias,
       entry: outcome.entry,
     };
   } catch (err) {
@@ -314,30 +418,78 @@ export async function submitLeaderboardScore(
   }
 }
 
-export async function renameLeaderboardAlias(alias: string): Promise<boolean> {
+export async function renameLeaderboardAlias(alias: string): Promise<RenameAliasResult> {
   const cleanAlias = sanitizeAlias(alias);
-  if (!isValidAlias(cleanAlias)) return false;
+  if (cleanAlias.toLowerCase() === 'anonymous') {
+    return {
+      ok: false,
+      error: '"Anonymous" is reserved for unnamed players. Pick a unique name.',
+    };
+  }
+  if (!isValidAlias(cleanAlias)) {
+    return {
+      ok: false,
+      error: 'Alias must be 2 to 16 characters.',
+    };
+  }
 
-  setStoredAlias(cleanAlias);
-  if (!isLeaderboardConfigured()) return true;
+  if (!isLeaderboardConfigured()) {
+    setStoredAlias(cleanAlias);
+    return { ok: true, syncedToBoard: false };
+  }
 
   try {
     const services = await getFirebaseServices();
     const { db, fsMod } = services;
     const uid = await ensureAnonymousUid(services);
     const userRef = fsMod.doc(db, LEADERBOARD_COLLECTION, uid);
+    const newKey = normalizeUsernameKey(cleanAlias);
+    const newClaimRef = fsMod.doc(db, USERNAMES_COLLECTION, newKey);
 
-    await fsMod.runTransaction(db, async (tx) => {
+    const syncedToBoard = await fsMod.runTransaction(db, async (tx) => {
       const snap = await tx.get(userRef);
-      if (snap.exists()) {
-        tx.update(userRef, {
-          alias: cleanAlias,
+      const newClaimSnap = await tx.get(newClaimRef);
+
+      if (newClaimSnap.exists() && newClaimSnap.data().uid !== uid) {
+        throw new UsernameTakenError(cleanAlias);
+      }
+
+      if (!snap.exists()) {
+        // No score row exists yet; name is free and will be claimed when their first score posts
+        return false;
+      }
+
+      const prev = toLeaderboardEntry(uid, snap.data());
+      const oldKey = normalizeUsernameKey(prev.alias);
+      const oldClaimRef =
+        oldKey && oldKey !== newKey ? fsMod.doc(db, USERNAMES_COLLECTION, oldKey) : null;
+      const oldClaimSnap = oldClaimRef ? await tx.get(oldClaimRef) : null;
+
+      if (oldClaimRef && oldClaimSnap?.exists() && oldClaimSnap.data().uid === uid) {
+        tx.delete(oldClaimRef);
+      }
+
+      if (!newClaimSnap.exists()) {
+        tx.set(newClaimRef, {
+          uid,
           updatedAt: fsMod.serverTimestamp(),
         });
       }
+
+      tx.update(userRef, {
+        alias: cleanAlias,
+        updatedAt: fsMod.serverTimestamp(),
+      });
+
+      return true;
     });
-    return true;
-  } catch {
-    return false;
+
+    setStoredAlias(cleanAlias);
+    return { ok: true, syncedToBoard };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to update username.',
+    };
   }
 }

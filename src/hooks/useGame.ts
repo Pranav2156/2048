@@ -648,6 +648,7 @@ export function useGame() {
         score: prev.score,
         maxTile: prevMaxTile,
         usedPowerups: prev.powerupsUsedCount,
+        allowAnonymousFallback: true,
       });
     }
 

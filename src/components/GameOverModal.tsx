@@ -71,6 +71,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           score,
           maxTile,
           usedPowerups: powerupsUsedCount,
+          allowAnonymousFallback: true,
         }),
       };
     }
@@ -86,12 +87,20 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           const usedAlias = res.entry?.alias || 'Anonymous';
           setAutoSaved(true);
           onScoreUploaded?.(runKey);
-          setFeedback({
-            type: 'success',
-            text: res.isNewBest
-              ? `Auto-saved as "${usedAlias}" — new leaderboard record!`
-              : `Auto-saved as "${usedAlias}". Your best (${res.entry?.score.toLocaleString()}) stays ranked.`,
-          });
+          if (res.aliasConflict) {
+            setAlias('');
+            setFeedback({
+              type: 'error',
+              text: `"${res.conflictedAlias}" is already taken — saved score as "${usedAlias}". Pick a unique alias!`,
+            });
+          } else {
+            setFeedback({
+              type: 'success',
+              text: res.isNewBest
+                ? `Auto-saved as "${usedAlias}" — new leaderboard record!`
+                : `Auto-saved as "${usedAlias}". Your best (${res.entry?.score.toLocaleString()}) stays ranked.`,
+            });
+          }
         }
       })
       .catch(() => {
@@ -123,9 +132,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     setFeedback(null);
     try {
       if (autoSaved) {
-        const ok = await renameLeaderboardAlias(clean);
-        if (!ok) {
-          setFeedback({ type: 'error', text: 'Could not update alias. Please try again.' });
+        const res = await renameLeaderboardAlias(clean);
+        if (!res.ok) {
+          setFeedback({ type: 'error', text: res.error || 'Could not update alias.' });
         } else {
           setAlias(clean);
           setFeedback({
