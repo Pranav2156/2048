@@ -18,6 +18,12 @@ import {
 } from '../game/board';
 import { sound } from '../utils/sound';
 import { fireWinConfetti } from '../utils/confetti';
+import {
+  getLeaderboardRunKey,
+  getStoredAlias,
+  isLeaderboardConfigured,
+  submitLeaderboardScore,
+} from '../utils/leaderboard';
 
 const STORAGE_KEY_STATE = '2048_game_state_v1';
 const STORAGE_KEY_BEST = '2048_best_score_v1';
@@ -97,6 +103,8 @@ export function useGame() {
 
   const removePendingTilesRef = useRef<Tile[] | null>(null);
   const pendingWinRef = useRef<boolean>(false);
+  const pendingGameOverRef = useRef<boolean>(false);
+  const lastUploadedKeyRef = useRef<string | null>(null);
   const impactParityRef = useRef<number>(0);
   const skipNextPersistRef = useRef<boolean>(false);
 
@@ -173,9 +181,15 @@ export function useGame() {
       try {
         const parsed = JSON.parse(savedState);
         if (parsed.tiles && Array.isArray(parsed.tiles) && parsed.tiles.length > 0) {
-          setTiles(purgeDeletedTiles(parsed.tiles));
+          const restoredTiles = purgeDeletedTiles(parsed.tiles);
+          const restoredStatus: GameStatus = parsed.status || 'PLAYING';
+          setTiles(restoredTiles);
           setScore(parsed.score || 0);
-          setStatus(parsed.status || 'PLAYING');
+          setStatus(
+            restoredStatus === 'PLAYING' && !canMove(restoredTiles)
+              ? 'GAME_OVER'
+              : restoredStatus
+          );
           setWonAcknowledged(parsed.wonAcknowledged || false);
           setNextId(parsed.nextId || 100);
           setPowerups(sanitizePowerups(parsed.powerups));
@@ -303,6 +317,15 @@ export function useGame() {
       // Clean out any previous deleted ghosts and reset animation flags cleanly
       const currentCleanTiles = purgeDeletedTiles(baseTiles);
 
+      // Guard against rapid swipes/presses during the 235ms Game Over delay or after Keep Playing on a full board
+      if (pendingGameOverRef.current || !canMove(currentCleanTiles)) {
+        pendingGameOverRef.current = false;
+        setIsGameOverDismissed(false);
+        setStatus('GAME_OVER');
+        sound.playGameOver();
+        return;
+      }
+
       const snapshot: GameSnapshot = {
         tiles: currentCleanTiles,
         score,
@@ -361,7 +384,9 @@ export function useGame() {
           fireWinConfetti();
         }, MODAL_REVEAL_DELAY_MS);
       } else if (isGameOver) {
+        pendingGameOverRef.current = true;
         modalTimerRef.current = window.setTimeout(() => {
+          pendingGameOverRef.current = false;
           setIsGameOverDismissed(false);
           setStatus('GAME_OVER');
           sound.playGameOver();
@@ -395,6 +420,7 @@ export function useGame() {
     clearPendingTimers();
     removePendingTilesRef.current = null;
     pendingWinRef.current = false;
+    pendingGameOverRef.current = false;
     setActivePowerup(null);
     setSwapFirstTileId(null);
 
@@ -504,6 +530,14 @@ export function useGame() {
             setStatus('PLAYING');
           }
           setIsGameOverDismissed(false);
+        } else if (!canMove(swappedTiles)) {
+          pendingGameOverRef.current = true;
+          modalTimerRef.current = window.setTimeout(() => {
+            pendingGameOverRef.current = false;
+            setIsGameOverDismissed(false);
+            setStatus('GAME_OVER');
+            sound.playGameOver();
+          }, MODAL_REVEAL_DELAY_MS);
         }
         return;
       }
@@ -579,15 +613,49 @@ export function useGame() {
     setIsGameOverDismissed(false);
   }, []);
 
+  const markRunUploaded = useCallback((runKey: string) => {
+    lastUploadedKeyRef.current = runKey;
+  }, []);
+
   const continueGame = useCallback(() => {
     setWonAcknowledged(true);
+    const activeTiles = purgeDeletedTiles(removePendingTilesRef.current || latestStateRef.current.tiles);
+    if (!canMove(activeTiles)) {
+      pendingGameOverRef.current = false;
+      setIsGameOverDismissed(false);
+      setStatus('GAME_OVER');
+      sound.playGameOver();
+      return;
+    }
     setStatus('PLAYING');
   }, []);
 
   const restart = useCallback(() => {
+    const prev = latestStateRef.current;
+    const prevActive = purgeDeletedTiles(removePendingTilesRef.current || prev.tiles);
+    const prevMaxTile = prevActive.reduce((max, t) => (t.value > max ? t.value : max), 2);
+    const runKey = getLeaderboardRunKey(prev.score, prevMaxTile, prev.powerupsUsedCount);
+
+    // Upload the previous run automatically when starting a New Game (skipping if already uploaded)
+    if (
+      prev.score > 0 &&
+      isLeaderboardConfigured() &&
+      lastUploadedKeyRef.current !== runKey
+    ) {
+      lastUploadedKeyRef.current = runKey;
+      void submitLeaderboardScore({
+        alias: getStoredAlias() || undefined,
+        score: prev.score,
+        maxTile: prevMaxTile,
+        usedPowerups: prev.powerupsUsedCount,
+      });
+    }
+
+    lastUploadedKeyRef.current = null;
     clearPendingTimers();
     removePendingTilesRef.current = null;
     pendingWinRef.current = false;
+    pendingGameOverRef.current = false;
 
     const initial = initBoard();
     setTiles(initial.tiles);
@@ -639,5 +707,6 @@ export function useGame() {
     reopenGameOver,
     continueGame,
     restart,
+    markRunUploaded,
   };
 }

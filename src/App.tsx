@@ -54,6 +54,7 @@ export const App: React.FC = () => {
     reopenGameOver,
     continueGame,
     restart,
+    markRunUploaded,
   } = useGame();
 
   // Apply theme CSS variables
@@ -151,6 +152,7 @@ export const App: React.FC = () => {
               onUndo={undo}
               onUsePowerup={dismissGameOverForPowerup}
               onOpenLeaderboard={openLeaderboardModal}
+              onScoreUploaded={markRunUploaded}
             />
           )}
         </main>
@@ -196,6 +198,7 @@ export const App: React.FC = () => {
         currentScore={score}
         maxTile={maxTile}
         powerupsUsedCount={powerupsUsedCount}
+        onScoreUploaded={markRunUploaded}
       />
 
       {/* How to Play Modal */}

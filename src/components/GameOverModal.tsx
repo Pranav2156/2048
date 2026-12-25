@@ -9,6 +9,7 @@ import {
 } from './Icons3D';
 import {
   SubmitScoreResult,
+  getLeaderboardRunKey,
   getStoredAlias,
   isLeaderboardConfigured,
   isValidAlias,
@@ -28,6 +29,7 @@ interface GameOverModalProps {
   onUndo: () => void;
   onUsePowerup: () => void;
   onOpenLeaderboard: () => void;
+  onScoreUploaded?: (runKey: string) => void;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = ({
@@ -41,6 +43,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   onUndo,
   onUsePowerup,
   onOpenLeaderboard,
+  onScoreUploaded,
 }) => {
   const isNewBest = score >= bestScore && score > 0;
   const configured = isLeaderboardConfigured();
@@ -54,7 +57,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   useEffect(() => {
     if (!configured || score <= 0) return;
 
-    const runKey = `${score}-${maxTile}-${powerupsUsedCount}`;
+    const runKey = getLeaderboardRunKey(score, maxTile, powerupsUsedCount);
     let cancelled = false;
 
     setSubmitting(true);
@@ -82,6 +85,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         } else {
           const usedAlias = res.entry?.alias || 'Anonymous';
           setAutoSaved(true);
+          onScoreUploaded?.(runKey);
           setFeedback({
             type: 'success',
             text: res.isNewBest
@@ -103,7 +107,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [configured, score, maxTile, powerupsUsedCount]);
+  }, [configured, score, maxTile, powerupsUsedCount, onScoreUploaded]);
 
   const handleSaveOrSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,6 +145,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         } else {
           setAlias(clean);
           setAutoSaved(true);
+          onScoreUploaded?.(getLeaderboardRunKey(score, maxTile, powerupsUsedCount));
           setFeedback({
             type: 'success',
             text: `Saved score as "${res.entry?.alias || clean}"!`,

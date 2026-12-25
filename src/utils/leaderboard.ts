@@ -93,6 +93,14 @@ export function isValidAlias(alias: string): boolean {
   return clean.length >= 2 && clean.length <= 16;
 }
 
+export function getLeaderboardRunKey(
+  score: number,
+  maxTile: number,
+  usedPowerups: number
+): string {
+  return `${Math.floor(score)}-${Math.floor(maxTile)}-${Math.max(0, Math.floor(usedPowerups))}`;
+}
+
 export function getStoredAlias(): string {
   return sanitizeAlias(localStorage.getItem(STORAGE_KEY_ALIAS) || '');
 }

@@ -10,6 +10,7 @@ import {
   LeaderboardFilter,
   fetchLeaderboard,
   getCurrentPlayerId,
+  getLeaderboardRunKey,
   getStoredAlias,
   isLeaderboardConfigured,
   isValidAlias,
@@ -24,6 +25,7 @@ interface LeaderboardModalProps {
   currentScore: number;
   maxTile: number;
   powerupsUsedCount: number;
+  onScoreUploaded?: (runKey: string) => void;
 }
 
 const FILTER_LABELS: { id: LeaderboardFilter; label: string }[] = [
@@ -38,6 +40,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   currentScore,
   maxTile,
   powerupsUsedCount,
+  onScoreUploaded,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const configured = isLeaderboardConfigured();
@@ -151,6 +154,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
         setFeedback({ type: 'error', text: res.error || 'Could not post score.' });
       } else {
         const postedAs = res.entry?.alias || 'Anonymous';
+        onScoreUploaded?.(getLeaderboardRunKey(currentScore, maxTile, powerupsUsedCount));
         if (clean && clean.toLowerCase() !== 'anonymous') {
           setAlias(clean);
         }
