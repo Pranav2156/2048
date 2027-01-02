@@ -9,10 +9,16 @@ import { GameOverModal } from './components/GameOverModal';
 import { ThemeSelector } from './components/ThemeSelector';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
+import { AccountModal } from './components/AccountModal';
 import { MobileControls } from './components/MobileControls';
 import { THEMES } from './themes/themes';
 import { ThemeId } from './types';
 import { SmartphoneIcon3D } from './components/Icons3D';
+import {
+  AccountProfile,
+  getDefaultGuestProfile,
+  subscribeAccountProfile,
+} from './utils/leaderboard';
 
 const STORAGE_KEY_THEME = '2048_theme_id_v1';
 
@@ -25,7 +31,9 @@ export const App: React.FC = () => {
   const [isThemeOpen, setIsThemeOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
+  const [isAccountOpen, setIsAccountOpen] = useState<boolean>(false);
   const [showDpad, setShowDpad] = useState<boolean>(false);
+  const [account, setAccount] = useState<AccountProfile>(() => getDefaultGuestProfile());
 
   const {
     tiles,
@@ -55,7 +63,15 @@ export const App: React.FC = () => {
     continueGame,
     restart,
     markRunUploaded,
+    syncAccountState,
   } = useGame();
+
+  useEffect(() => {
+    return subscribeAccountProfile((nextProfile) => {
+      setAccount(nextProfile);
+      syncAccountState(nextProfile.isSignedIn, nextProfile.cloudBestScore);
+    });
+  }, [syncAccountState]);
 
   // Apply theme CSS variables
   useEffect(() => {
@@ -79,6 +95,7 @@ export const App: React.FC = () => {
       !isThemeOpen &&
       !isHelpOpen &&
       !isLeaderboardOpen &&
+      !isAccountOpen &&
       activePowerup === null &&
       !showGameOverModal,
   });
@@ -86,6 +103,7 @@ export const App: React.FC = () => {
   const hasBoardPowerup = powerups.swap > 0 || powerups.remove > 0;
   const openThemeModal = useCallback(() => setIsThemeOpen(true), []);
   const openLeaderboardModal = useCallback(() => setIsLeaderboardOpen(true), []);
+  const openAccountModal = useCallback(() => setIsAccountOpen(true), []);
   const openHelpModal = useCallback(() => setIsHelpOpen(true), []);
 
   return (
@@ -97,8 +115,10 @@ export const App: React.FC = () => {
           bestScore={bestScore}
           scorePopups={scorePopups}
           currentTheme={themeId}
+          account={account}
           onOpenTheme={openThemeModal}
           onOpenLeaderboard={openLeaderboardModal}
+          onOpenAccount={openAccountModal}
           onOpenHelp={openHelpModal}
           onRestart={restart}
         />
@@ -146,12 +166,14 @@ export const App: React.FC = () => {
               bestScore={bestScore}
               maxTile={maxTile}
               powerupsUsedCount={powerupsUsedCount}
+              account={account}
               canUndo={canUndo}
               hasBoardPowerup={hasBoardPowerup}
               onRestart={restart}
               onUndo={undo}
               onUsePowerup={dismissGameOverForPowerup}
               onOpenLeaderboard={openLeaderboardModal}
+              onOpenAccount={openAccountModal}
               onScoreUploaded={markRunUploaded}
             />
           )}
@@ -198,7 +220,16 @@ export const App: React.FC = () => {
         currentScore={score}
         maxTile={maxTile}
         powerupsUsedCount={powerupsUsedCount}
+        account={account}
+        onOpenAccount={openAccountModal}
         onScoreUploaded={markRunUploaded}
+      />
+
+      {/* Account / Auth Modal */}
+      <AccountModal
+        isOpen={isAccountOpen}
+        onClose={() => setIsAccountOpen(false)}
+        account={account}
       />
 
       {/* How to Play Modal */}

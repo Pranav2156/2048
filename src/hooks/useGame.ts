@@ -20,7 +20,6 @@ import { sound } from '../utils/sound';
 import { fireWinConfetti } from '../utils/confetti';
 import {
   getLeaderboardRunKey,
-  getStoredAlias,
   isLeaderboardConfigured,
   submitLeaderboardScore,
 } from '../utils/leaderboard';
@@ -105,6 +104,7 @@ export function useGame() {
   const pendingWinRef = useRef<boolean>(false);
   const pendingGameOverRef = useRef<boolean>(false);
   const lastUploadedKeyRef = useRef<string | null>(null);
+  const isSignedInRef = useRef<boolean>(false);
   const impactParityRef = useRef<number>(0);
   const skipNextPersistRef = useRef<boolean>(false);
 
@@ -617,6 +617,18 @@ export function useGame() {
     lastUploadedKeyRef.current = runKey;
   }, []);
 
+  const syncAccountState = useCallback((isSignedIn: boolean, cloudBest: number) => {
+    isSignedInRef.current = isSignedIn;
+    if (cloudBest <= 0) return;
+    setBestScore((prev) => {
+      if (cloudBest > prev) {
+        localStorage.setItem(STORAGE_KEY_BEST, cloudBest.toString());
+        return cloudBest;
+      }
+      return prev;
+    });
+  }, []);
+
   const continueGame = useCallback(() => {
     setWonAcknowledged(true);
     const activeTiles = purgeDeletedTiles(removePendingTilesRef.current || latestStateRef.current.tiles);
@@ -636,19 +648,18 @@ export function useGame() {
     const prevMaxTile = prevActive.reduce((max, t) => (t.value > max ? t.value : max), 2);
     const runKey = getLeaderboardRunKey(prev.score, prevMaxTile, prev.powerupsUsedCount);
 
-    // Upload the previous run automatically when starting a New Game (skipping if already uploaded)
+    // Upload the previous run only when signed in with Google or Email (no guest submissions)
     if (
       prev.score > 0 &&
+      isSignedInRef.current &&
       isLeaderboardConfigured() &&
       lastUploadedKeyRef.current !== runKey
     ) {
       lastUploadedKeyRef.current = runKey;
       void submitLeaderboardScore({
-        alias: getStoredAlias() || undefined,
         score: prev.score,
         maxTile: prevMaxTile,
         usedPowerups: prev.powerupsUsedCount,
-        allowAnonymousFallback: true,
       });
     }
 
@@ -709,5 +720,6 @@ export function useGame() {
     continueGame,
     restart,
     markRunUploaded,
+    syncAccountState,
   };
 }

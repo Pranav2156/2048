@@ -9,16 +9,20 @@ import {
 } from './Icons3D';
 import { ScorePopup, ThemeId } from '../types';
 import { ScoreBubble } from './ScoreBubble';
+import { UserAvatar } from './UserAvatar';
 import { THEMES } from '../themes/themes';
 import { sound } from '../utils/sound';
+import { AccountProfile } from '../utils/leaderboard';
 
 interface HeaderProps {
   score: number;
   bestScore: number;
   scorePopups: ScorePopup[];
   currentTheme: ThemeId;
+  account: AccountProfile;
   onOpenTheme: () => void;
   onOpenLeaderboard: () => void;
+  onOpenAccount: () => void;
   onOpenHelp: () => void;
   onRestart: () => void;
 }
@@ -28,8 +32,10 @@ export const Header: React.FC<HeaderProps> = memo(({
   bestScore,
   scorePopups,
   currentTheme,
+  account,
   onOpenTheme,
   onOpenLeaderboard,
+  onOpenAccount,
   onOpenHelp,
   onRestart,
 }) => {
@@ -111,7 +117,23 @@ export const Header: React.FC<HeaderProps> = memo(({
 
         <div className="actions-group-right">
           <button
-            className="btn btn-primary"
+            className="btn btn-action btn-account-pill"
+            onClick={onOpenAccount}
+            title={account.isSignedIn ? `Account: ${account.alias || account.email}` : 'Sign in / Profile'}
+            aria-label={account.isSignedIn ? 'Open account profile' : 'Sign in'}
+          >
+            <UserAvatar
+              alias={account.isSignedIn ? account.alias || account.email : 'Guest'}
+              photoUrl={account.photoUrl}
+              size={20}
+            />
+            <span className="btn-label-account">
+              {account.isSignedIn ? (account.alias || 'Profile') : 'Sign In'}
+            </span>
+          </button>
+
+          <button
+            className="btn btn-primary btn-new-game"
             onClick={onRestart}
             title="Start new game (R)"
             aria-label="Start new game"

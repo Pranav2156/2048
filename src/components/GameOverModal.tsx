@@ -7,15 +7,16 @@ import {
   TrophyIcon3D,
   CheckIcon3D,
 } from './Icons3D';
+import { UserAvatar } from './UserAvatar';
 import {
+  AccountProfile,
   SubmitScoreResult,
   getLeaderboardRunKey,
-  getStoredAlias,
   isLeaderboardConfigured,
   isValidAlias,
-  renameLeaderboardAlias,
   sanitizeAlias,
   submitLeaderboardScore,
+  updateAccountProfile,
 } from '../utils/leaderboard';
 
 interface GameOverModalProps {
@@ -23,12 +24,14 @@ interface GameOverModalProps {
   bestScore: number;
   maxTile: number;
   powerupsUsedCount: number;
+  account: AccountProfile;
   canUndo: boolean;
   hasBoardPowerup: boolean;
   onRestart: () => void;
   onUndo: () => void;
   onUsePowerup: () => void;
   onOpenLeaderboard: () => void;
+  onOpenAccount: () => void;
   onScoreUploaded?: (runKey: string) => void;
 }
 
@@ -37,27 +40,39 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   bestScore,
   maxTile,
   powerupsUsedCount,
+  account,
   canUndo,
   hasBoardPowerup,
   onRestart,
   onUndo,
   onUsePowerup,
   onOpenLeaderboard,
+  onOpenAccount,
   onScoreUploaded,
 }) => {
   const isNewBest = score >= bestScore && score > 0;
   const configured = isLeaderboardConfigured();
 
-  const [alias, setAlias] = useState<string>(() => getStoredAlias());
+  const [alias, setAlias] = useState<string>(() => account.alias);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [autoSaved, setAutoSaved] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const autoSubmitRef = useRef<{ key: string; promise: Promise<SubmitScoreResult> } | null>(null);
 
   useEffect(() => {
-    if (!configured || score <= 0) return;
+    if (account.isSignedIn && account.alias) {
+      setAlias((prev) => prev || account.alias);
+    } else if (!account.isSignedIn) {
+      setAutoSaved(false);
+      setFeedback(null);
+      autoSubmitRef.current = null;
+    }
+  }, [account.isSignedIn, account.alias]);
 
-    const runKey = getLeaderboardRunKey(score, maxTile, powerupsUsedCount);
+  useEffect(() => {
+    if (!configured || !account.isSignedIn || score <= 0) return;
+
+    const runKey = `${account.uid}:${getLeaderboardRunKey(score, maxTile, powerupsUsedCount)}`;
     let cancelled = false;
 
     setSubmitting(true);
@@ -67,11 +82,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
       autoSubmitRef.current = {
         key: runKey,
         promise: submitLeaderboardScore({
-          alias: getStoredAlias() || undefined,
           score,
           maxTile,
           usedPowerups: powerupsUsedCount,
-          allowAnonymousFallback: true,
         }),
       };
     }
@@ -84,23 +97,15 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           setFeedback({ type: 'error', text: res.error || 'Could not auto-save score.' });
           autoSubmitRef.current = null;
         } else {
-          const usedAlias = res.entry?.alias || 'Anonymous';
+          const usedAlias = res.entry?.alias || account.alias;
           setAutoSaved(true);
-          onScoreUploaded?.(runKey);
-          if (res.aliasConflict) {
-            setAlias('');
-            setFeedback({
-              type: 'error',
-              text: `"${res.conflictedAlias}" is already taken — saved score as "${usedAlias}". Pick a unique alias!`,
-            });
-          } else {
-            setFeedback({
-              type: 'success',
-              text: res.isNewBest
-                ? `Auto-saved as "${usedAlias}" — new leaderboard record!`
-                : `Auto-saved as "${usedAlias}". Your best (${res.entry?.score.toLocaleString()}) stays ranked.`,
-            });
-          }
+          onScoreUploaded?.(getLeaderboardRunKey(score, maxTile, powerupsUsedCount));
+          setFeedback({
+            type: 'success',
+            text: res.isNewBest
+              ? `Auto-saved as "${usedAlias}" — new leaderboard record!`
+              : `Auto-saved as "${usedAlias}". Your best (${res.entry?.score.toLocaleString()}) stays ranked.`,
+          });
         }
       })
       .catch(() => {
@@ -116,15 +121,15 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [configured, score, maxTile, powerupsUsedCount, onScoreUploaded]);
+  }, [configured, account.isSignedIn, account.uid, account.alias, score, maxTile, powerupsUsedCount, onScoreUploaded]);
 
-  const handleSaveOrSubmit = async (e: React.FormEvent) => {
+  const handleSaveOrRetry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!configured || score <= 0 || submitting) return;
+    if (!configured || !account.isSignedIn || score <= 0 || submitting) return;
 
     const clean = sanitizeAlias(alias);
     if (!isValidAlias(clean)) {
-      setFeedback({ type: 'error', text: 'Alias must be 2–16 characters.' });
+      setFeedback({ type: 'error', text: 'Username must be 2–16 characters.' });
       return;
     }
 
@@ -132,14 +137,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     setFeedback(null);
     try {
       if (autoSaved) {
-        const res = await renameLeaderboardAlias(clean);
+        const res = await updateAccountProfile({ alias: clean });
         if (!res.ok) {
-          setFeedback({ type: 'error', text: res.error || 'Could not update alias.' });
+          setFeedback({ type: 'error', text: res.error || 'Could not update username.' });
         } else {
           setAlias(clean);
           setFeedback({
             type: 'success',
-            text: `Updated leaderboard name to "${clean}"!`,
+            text: `Updated leaderboard username to "${clean}"!`,
           });
         }
       } else {
@@ -198,24 +203,40 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         </div>
 
         {score > 0 && (
-          <form className="gameover-submit-card" onSubmit={handleSaveOrSubmit}>
+          <form className="gameover-submit-card" onSubmit={handleSaveOrRetry}>
             <div className="gameover-submit-top">
-              <span className="gameover-submit-label">Global Leaderboard</span>
+              <span className="gameover-submit-label">
+                <UserAvatar
+                  alias={account.isSignedIn ? account.alias || account.email : 'Guest'}
+                  photoUrl={account.photoUrl}
+                  size={18}
+                />
+                <span>Global Leaderboard</span>
+              </span>
               <span className={`run-mode-pill ${powerupsUsedCount === 0 ? 'classic' : 'powerups'}`}>
                 Max {maxTile} • {powerupsUsedCount === 0 ? 'Classic' : `⚡ ${powerupsUsedCount} used`}
               </span>
             </div>
 
-            {configured ? (
+            {!configured ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-compact"
+                onClick={onOpenLeaderboard}
+              >
+                <TrophyIcon3D size={16} />
+                <span>View Leaderboard Setup</span>
+              </button>
+            ) : account.isSignedIn ? (
               <div className="gameover-submit-row">
                 <input
                   type="text"
                   className="leaderboard-input"
-                  placeholder="Add or update alias (2-16 chars)"
+                  placeholder="Update username (2-16 chars)"
                   value={alias}
                   maxLength={16}
                   onChange={(e) => setAlias(e.target.value)}
-                  aria-label="Alias for leaderboard"
+                  aria-label="Username for leaderboard"
                 />
                 <button
                   type="submit"
@@ -234,14 +255,28 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                className="btn btn-secondary btn-compact"
-                onClick={onOpenLeaderboard}
-              >
-                <TrophyIcon3D size={16} />
-                <span>View Leaderboard Setup</span>
-              </button>
+              <div className="gameover-guest-cta">
+                <p className="gameover-guest-text">
+                  Guest scores stay local only. Sign in with Google or Email to post this score!
+                </p>
+                <div className="gameover-submit-row">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-compact"
+                    onClick={onOpenAccount}
+                  >
+                    Sign In to Post
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-compact"
+                    onClick={onOpenLeaderboard}
+                  >
+                    <TrophyIcon3D size={15} />
+                    <span>View Ranks</span>
+                  </button>
+                </div>
+              </div>
             )}
 
             {feedback && (

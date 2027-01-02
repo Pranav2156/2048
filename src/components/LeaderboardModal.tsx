@@ -5,17 +5,15 @@ import {
   RestartIcon3D,
   CheckIcon3D,
 } from './Icons3D';
+import { UserAvatar } from './UserAvatar';
 import {
+  AccountProfile,
   LeaderboardEntry,
   LeaderboardFilter,
   fetchLeaderboard,
   getCurrentPlayerId,
   getLeaderboardRunKey,
-  getStoredAlias,
   isLeaderboardConfigured,
-  isValidAlias,
-  renameLeaderboardAlias,
-  sanitizeAlias,
   submitLeaderboardScore,
 } from '../utils/leaderboard';
 
@@ -25,6 +23,8 @@ interface LeaderboardModalProps {
   currentScore: number;
   maxTile: number;
   powerupsUsedCount: number;
+  account: AccountProfile;
+  onOpenAccount: () => void;
   onScoreUploaded?: (runKey: string) => void;
 }
 
@@ -40,11 +40,13 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   currentScore,
   maxTile,
   powerupsUsedCount,
+  account,
+  onOpenAccount,
   onScoreUploaded,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const configured = isLeaderboardConfigured();
-  const currentPlayerId = getCurrentPlayerId();
+  const currentPlayerId = account.uid || getCurrentPlayerId();
 
   const [filter, setFilter] = useState<LeaderboardFilter>('all');
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
@@ -52,7 +54,6 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [alias, setAlias] = useState<string>(() => getStoredAlias());
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -76,7 +77,6 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    setAlias(getStoredAlias());
     setFeedback(null);
     loadEntries(filter);
   }, [isOpen, filter, loadEntries]);
@@ -104,59 +104,13 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSaveAlias = async () => {
-    const clean = sanitizeAlias(alias);
-    if (clean.toLowerCase() === 'anonymous') {
-      setFeedback({
-        type: 'error',
-        text: '"Anonymous" is reserved for unnamed players. Pick a unique name.',
-      });
-      return;
-    }
-    if (!isValidAlias(clean)) {
-      setFeedback({ type: 'error', text: 'Alias must be 2–16 characters.' });
-      return;
-    }
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const res = await renameLeaderboardAlias(clean);
-      if (res.ok) {
-        setAlias(clean);
-        setFeedback({
-          type: 'success',
-          text: res.syncedToBoard
-            ? `Updated your name to "${clean}".`
-            : `Name "${clean}" is available and saved for your next score.`,
-        });
-        if (configured && res.syncedToBoard) {
-          await loadEntries(filter);
-        }
-      } else {
-        setFeedback({ type: 'error', text: res.error || 'Could not save unique alias.' });
-      }
-    } catch {
-      setFeedback({ type: 'error', text: 'Server unavailable while checking alias.' });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSubmitCurrentRun = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!configured || currentScore <= 0) return;
-
-    const clean = sanitizeAlias(alias);
-    if (clean.length === 1) {
-      setFeedback({ type: 'error', text: 'Enter 2–16 characters (or leave blank for Anonymous).' });
-      return;
-    }
+  const handleSubmitCurrentRun = async () => {
+    if (!configured || !account.isSignedIn || currentScore <= 0 || submitting) return;
 
     setSubmitting(true);
     setFeedback(null);
     try {
       const res = await submitLeaderboardScore({
-        alias: clean || undefined,
         score: currentScore,
         maxTile,
         usedPowerups: powerupsUsedCount,
@@ -165,16 +119,13 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
       if (!res.ok) {
         setFeedback({ type: 'error', text: res.error || 'Could not post score.' });
       } else {
-        const postedAs = res.entry?.alias || 'Anonymous';
+        const postedAs = res.entry?.alias || account.alias;
         onScoreUploaded?.(getLeaderboardRunKey(currentScore, maxTile, powerupsUsedCount));
-        if (clean && clean.toLowerCase() !== 'anonymous') {
-          setAlias(clean);
-        }
         setFeedback({
           type: 'success',
           text: res.isNewBest
             ? `Posted ${currentScore.toLocaleString()} as "${postedAs}"!`
-            : `Updated "${postedAs}". Higher record (${res.entry?.score.toLocaleString()}) stays ranked.`,
+            : `Your higher record (${res.entry?.score.toLocaleString()}) stays ranked.`,
         });
         await loadEntries(filter);
       }
@@ -217,46 +168,79 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           </div>
         </div>
 
-        {/* Player Alias & Quick Post Bar */}
-        <form className="leaderboard-alias-box" onSubmit={handleSubmitCurrentRun}>
-          <div className="leaderboard-alias-row">
-            <input
-              type="text"
-              className="leaderboard-input"
-              placeholder="Alias (blank = Anonymous)"
-              value={alias}
-              maxLength={16}
-              onChange={(e) => setAlias(e.target.value)}
-              aria-label="Player alias"
-            />
-            <button
-              type="button"
-              className="btn btn-secondary btn-compact"
-              onClick={handleSaveAlias}
-              disabled={submitting || !isValidAlias(alias)}
-            >
-              Save Name
-            </button>
-            {configured && currentScore > 0 && (
-              <button
-                type="submit"
-                className="btn btn-primary btn-compact"
-                disabled={submitting || sanitizeAlias(alias).length === 1}
-                title="Post current run score"
-              >
-                {submitting ? 'Sending...' : `Post ${currentScore.toLocaleString()}`}
-              </button>
-            )}
-          </div>
+        {/* Account & Current Score Action Bar */}
+        <div className="leaderboard-alias-box">
+          {account.isSignedIn ? (
+            <div className="leaderboard-signed-bar">
+              <div className="leaderboard-signed-user">
+                <UserAvatar
+                  alias={account.alias || account.email}
+                  photoUrl={account.photoUrl}
+                  size={34}
+                />
+                <div className="leaderboard-signed-meta">
+                  <span className="leaderboard-signed-name">{account.alias || account.email}</span>
+                  <span className="leaderboard-signed-sub">
+                    Current run: <strong>{currentScore.toLocaleString()}</strong> (Max {maxTile})
+                  </span>
+                </div>
+              </div>
 
-          <div className="leaderboard-run-meta">
-            <span>
-              Current run: <strong>{currentScore.toLocaleString()}</strong> (Max {maxTile})
-            </span>
-            <span className={`run-mode-pill ${powerupsUsedCount === 0 ? 'classic' : 'powerups'}`}>
-              {powerupsUsedCount === 0 ? 'Pure Classic' : `⚡ ${powerupsUsedCount} Power-Up${powerupsUsedCount > 1 ? 's' : ''}`}
-            </span>
-          </div>
+              <div className="leaderboard-meta-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-compact"
+                  onClick={() => {
+                    onClose();
+                    onOpenAccount();
+                  }}
+                >
+                  Edit Profile
+                </button>
+                {configured && currentScore > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-compact"
+                    disabled={submitting}
+                    onClick={handleSubmitCurrentRun}
+                    title="Post current run score"
+                  >
+                    {submitting ? 'Sending...' : `Post ${currentScore.toLocaleString()}`}
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="leaderboard-guest-bar">
+              <div className="leaderboard-guest-copy">
+                <span className="leaderboard-guest-title">Sign in required to rank</span>
+                <span className="leaderboard-guest-desc">
+                  Guests can play anytime, but only Google or Email accounts appear on the leaderboard.
+                </span>
+              </div>
+              {configured && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-compact"
+                  onClick={() => {
+                    onClose();
+                    onOpenAccount();
+                  }}
+                >
+                  Sign In
+                </button>
+              )}
+            </div>
+          )}
+
+          {account.isSignedIn && (
+            <div className="leaderboard-run-meta">
+              <span>Mode for current run:</span>
+              <span className={`run-mode-pill ${powerupsUsedCount === 0 ? 'classic' : 'powerups'}`}>
+                {powerupsUsedCount === 0 ? 'Pure Classic' : `⚡ ${powerupsUsedCount} Power-Up${powerupsUsedCount > 1 ? 's' : ''}`}
+              </span>
+            </div>
+          )}
 
           {feedback && (
             <div className={`leaderboard-feedback ${feedback.type}`}>
@@ -264,7 +248,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               <span>{feedback.text}</span>
             </div>
           )}
-        </form>
+        </div>
 
         {/* Filter Tabs */}
         <div className="theme-filter-tabs" role="tablist" aria-label="Leaderboard category filter">
@@ -287,7 +271,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           <div className="leaderboard-empty-state">
             <p className="leaderboard-empty-title">Firebase Leaderboard Not Connected Yet</p>
             <p className="leaderboard-empty-desc">
-              Enable <strong>Anonymous Auth</strong> + <strong>Firestore</strong> with <code>firestore.rules</code>, fill your Firebase keys in <code>.env</code>, and run <code>npm run build</code>.
+              Enable <strong>Google</strong> &amp; <strong>Email/Password</strong> in Firebase Auth, publish Firestore Rules, fill your Firebase keys in <code>.env</code>, and run <code>npm run build</code>.
             </p>
           </div>
         ) : loading && entries.length === 0 ? (
@@ -311,14 +295,14 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           <div className="leaderboard-empty-state">
             <p className="leaderboard-empty-title">No scores posted yet</p>
             <p className="leaderboard-empty-desc">
-              Be the first to claim #1 in this category!
+              Be the first signed-in player to claim #1 in this category!
             </p>
           </div>
         ) : (
           <div className="leaderboard-list">
             {entries.map((entry, idx) => {
               const rank = idx + 1;
-              const isSelf = entry.playerId === currentPlayerId;
+              const isSelf = Boolean(currentPlayerId) && entry.playerId === currentPlayerId;
               const rankDisplay =
                 rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
 
@@ -328,6 +312,13 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   className={`leaderboard-row ${isSelf ? 'is-self' : ''} ${rank <= 3 ? `rank-top-${rank}` : ''}`}
                 >
                   <span className="leaderboard-rank">{rankDisplay}</span>
+
+                  <UserAvatar
+                    alias={entry.alias}
+                    photoUrl={entry.photoUrl}
+                    size={34}
+                    className="leaderboard-row-avatar"
+                  />
 
                   <div className="leaderboard-player-info">
                     <div className="leaderboard-name-row">
@@ -353,7 +344,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
         {configured && totalCount > entries.length && (
           <p className="leaderboard-footer-note">
-            Showing top {entries.length} of {totalCount} players
+            Showing top {entries.length} of {totalCount} ranked players
           </p>
         )}
       </div>
