@@ -14,6 +14,102 @@ import { THEMES } from '../themes/themes';
 import { sound } from '../utils/sound';
 import { AccountProfile } from '../utils/leaderboard';
 
+interface HeaderActionsBarProps {
+  isMuted: boolean;
+  account: AccountProfile;
+  onOpenTheme: () => void;
+  onOpenLeaderboard: () => void;
+  onToggleSound: () => void;
+  onOpenHelp: () => void;
+  onOpenAccount: () => void;
+  onRestart: () => void;
+}
+
+const HeaderActionsBar: React.FC<HeaderActionsBarProps> = memo(
+  ({
+    isMuted,
+    account,
+    onOpenTheme,
+    onOpenLeaderboard,
+    onToggleSound,
+    onOpenHelp,
+    onOpenAccount,
+    onRestart,
+  }) => (
+    <div className="header-actions-row">
+      <div className="actions-group-left">
+        <button
+          className="btn btn-action"
+          onClick={onOpenTheme}
+          title="Change Theme"
+          aria-label="Change Theme"
+        >
+          <PaletteIcon3D size={19} />
+          <span className="btn-label-desktop">Theme</span>
+        </button>
+
+        <button
+          className="btn btn-action"
+          onClick={onOpenLeaderboard}
+          title="Global Leaderboard"
+          aria-label="Global Leaderboard"
+        >
+          <TrophyIcon3D size={19} />
+          <span className="btn-label-desktop">Ranks</span>
+        </button>
+
+        <button
+          className="btn btn-action"
+          onClick={onToggleSound}
+          title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+          aria-label={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+        >
+          {isMuted ? <VolumeOffIcon3D size={19} /> : <VolumeOnIcon3D size={19} />}
+        </button>
+
+        <button
+          className="btn btn-action"
+          onClick={onOpenHelp}
+          title="How to play"
+          aria-label="How to play"
+        >
+          <HelpIcon3D size={19} />
+        </button>
+      </div>
+
+      <div className="actions-group-right">
+        <button
+          className="btn btn-action btn-account-pill"
+          onClick={onOpenAccount}
+          title={account.isSignedIn ? `Account: ${account.alias || account.email}` : 'Sign in / Profile'}
+          aria-label={account.isSignedIn ? 'Open account profile' : 'Sign in'}
+        >
+          <UserAvatar
+            alias={account.isSignedIn ? account.alias || account.email : 'Guest'}
+            photoUrl={account.photoUrl}
+            size={20}
+          />
+          <span className="btn-label-account">
+            {account.isSignedIn ? (account.alias || 'Profile') : 'Sign In'}
+          </span>
+        </button>
+
+        <button
+          className="btn btn-primary btn-new-game"
+          onClick={onRestart}
+          title="Start new game (R)"
+          aria-label="Start new game"
+        >
+          <RestartIcon3D size={19} />
+          <span>New Game</span>
+        </button>
+      </div>
+    </div>
+  )
+);
+
+HeaderActionsBar.displayName = 'HeaderActionsBar';
+
 interface HeaderProps {
   score: number;
   bestScore: number;
@@ -41,10 +137,10 @@ export const Header: React.FC<HeaderProps> = memo(({
 }) => {
   const [isMuted, setIsMuted] = useState<boolean>(() => sound.getMuted());
 
-  const handleToggleSound = () => {
+  const handleToggleSound = React.useCallback(() => {
     const next = sound.toggleMute();
     setIsMuted(next);
-  };
+  }, []);
 
   const activeTheme = THEMES[currentTheme];
 
@@ -73,76 +169,16 @@ export const Header: React.FC<HeaderProps> = memo(({
         </div>
       </div>
 
-      {/* Action Controls Bar */}
-      <div className="header-actions-row">
-        <div className="actions-group-left">
-          <button
-            className="btn btn-action"
-            onClick={onOpenTheme}
-            title="Change Theme"
-            aria-label="Change Theme"
-          >
-            <PaletteIcon3D size={19} />
-            <span className="btn-label-desktop">Theme</span>
-          </button>
-
-          <button
-            className="btn btn-action"
-            onClick={onOpenLeaderboard}
-            title="Global Leaderboard"
-            aria-label="Global Leaderboard"
-          >
-            <TrophyIcon3D size={19} />
-            <span className="btn-label-desktop">Ranks</span>
-          </button>
-
-          <button
-            className="btn btn-action"
-            onClick={handleToggleSound}
-            title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-            aria-label={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-          >
-            {isMuted ? <VolumeOffIcon3D size={19} /> : <VolumeOnIcon3D size={19} />}
-          </button>
-
-          <button
-            className="btn btn-action"
-            onClick={onOpenHelp}
-            title="How to play"
-            aria-label="How to play"
-          >
-            <HelpIcon3D size={19} />
-          </button>
-        </div>
-
-        <div className="actions-group-right">
-          <button
-            className="btn btn-action btn-account-pill"
-            onClick={onOpenAccount}
-            title={account.isSignedIn ? `Account: ${account.alias || account.email}` : 'Sign in / Profile'}
-            aria-label={account.isSignedIn ? 'Open account profile' : 'Sign in'}
-          >
-            <UserAvatar
-              alias={account.isSignedIn ? account.alias || account.email : 'Guest'}
-              photoUrl={account.photoUrl}
-              size={20}
-            />
-            <span className="btn-label-account">
-              {account.isSignedIn ? (account.alias || 'Profile') : 'Sign In'}
-            </span>
-          </button>
-
-          <button
-            className="btn btn-primary btn-new-game"
-            onClick={onRestart}
-            title="Start new game (R)"
-            aria-label="Start new game"
-          >
-            <RestartIcon3D size={19} />
-            <span>New Game</span>
-          </button>
-        </div>
-      </div>
+      <HeaderActionsBar
+        isMuted={isMuted}
+        account={account}
+        onOpenTheme={onOpenTheme}
+        onOpenLeaderboard={onOpenLeaderboard}
+        onToggleSound={handleToggleSound}
+        onOpenHelp={onOpenHelp}
+        onOpenAccount={onOpenAccount}
+        onRestart={onRestart}
+      />
     </header>
   );
 });

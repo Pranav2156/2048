@@ -34,6 +34,7 @@ export function useTouchGesture({
 
     let touchStart: { id: number; x: number; y: number } | null = null;
     let mouseStart: { x: number; y: number } | null = null;
+    let pendingRaf: number | null = null;
 
     const dispatchSwipe = (dx: number, dy: number) => {
       const dir: Direction =
@@ -45,10 +46,16 @@ export function useTouchGesture({
           ? 'DOWN'
           : 'UP';
 
-      // Commit synchronously right inside the gesture event (no setTimeout timer deferral,
-      // which mobile browsers throttle during active touches) so transitions align cleanly to vsync.
-      flushSync(() => {
-        onSwipeRef.current(dir);
+      if (pendingRaf !== null) {
+        window.cancelAnimationFrame(pendingRaf);
+      }
+      // Align state commit to the start of a clean animation frame so low-end devices
+      // never lose transition duration to main-thread stall time before paint.
+      pendingRaf = window.requestAnimationFrame(() => {
+        pendingRaf = null;
+        flushSync(() => {
+          onSwipeRef.current(dir);
+        });
       });
     };
 
@@ -156,6 +163,9 @@ export function useTouchGesture({
     window.addEventListener('mouseup', handleMouseUp);
 
     return () => {
+      if (pendingRaf !== null) {
+        window.cancelAnimationFrame(pendingRaf);
+      }
       el.removeEventListener('touchstart', handleTouchStart);
       el.removeEventListener('touchmove', handleTouchMove);
       el.removeEventListener('touchend', handleTouchEnd);

@@ -44,12 +44,14 @@ const INITIAL_POWERUPS: PowerupCounts = {
 function saveGameState(state: {
   tiles: Tile[];
   score: number;
+  bestScore: number;
   status: GameStatus;
   wonAcknowledged: boolean;
   nextId: number;
   powerups: PowerupCounts;
   powerupsUsedCount: number;
 }): void {
+  localStorage.setItem(STORAGE_KEY_BEST, state.bestScore.toString());
   localStorage.setItem(
     STORAGE_KEY_STATE,
     JSON.stringify({
@@ -105,6 +107,8 @@ export function useGame() {
   const pendingGameOverRef = useRef<boolean>(false);
   const lastUploadedKeyRef = useRef<string | null>(null);
   const isSignedInRef = useRef<boolean>(false);
+  const bestScoreRef = useRef<number>(bestScore);
+  bestScoreRef.current = bestScore;
   const impactParityRef = useRef<number>(0);
   const skipNextPersistRef = useRef<boolean>(false);
 
@@ -183,8 +187,13 @@ export function useGame() {
         if (parsed.tiles && Array.isArray(parsed.tiles) && parsed.tiles.length > 0) {
           const restoredTiles = purgeDeletedTiles(parsed.tiles);
           const restoredStatus: GameStatus = parsed.status || 'PLAYING';
+          const restoredScore: number = parsed.score || 0;
           setTiles(restoredTiles);
-          setScore(parsed.score || 0);
+          setScore(restoredScore);
+          if (restoredScore > bestScoreRef.current) {
+            bestScoreRef.current = restoredScore;
+            setBestScore(restoredScore);
+          }
           setStatus(
             restoredStatus === 'PLAYING' && !canMove(restoredTiles)
               ? 'GAME_OVER'
@@ -213,6 +222,7 @@ export function useGame() {
   const latestStateRef = useRef({
     tiles,
     score,
+    bestScore,
     status,
     wonAcknowledged,
     nextId,
@@ -222,6 +232,7 @@ export function useGame() {
   latestStateRef.current = {
     tiles,
     score,
+    bestScore,
     status,
     wonAcknowledged,
     nextId,
@@ -242,6 +253,7 @@ export function useGame() {
       saveGameState({
         tiles,
         score,
+        bestScore,
         status,
         wonAcknowledged,
         nextId,
@@ -251,7 +263,7 @@ export function useGame() {
     }, PERSIST_IDLE_MS);
 
     return () => window.clearTimeout(persistTimer);
-  }, [tiles, score, status, wonAcknowledged, nextId, powerups, powerupsUsedCount]);
+  }, [tiles, score, bestScore, status, wonAcknowledged, nextId, powerups, powerupsUsedCount]);
 
   useEffect(() => {
     const flushState = () => {
@@ -274,16 +286,9 @@ export function useGame() {
     };
   }, []);
 
-  useEffect(() => {
-    if (score > bestScore) {
-      setBestScore(score);
-      localStorage.setItem(STORAGE_KEY_BEST, score.toString());
-    }
-  }, [score, bestScore]);
-
   const addScorePopup = useCallback((value: number) => {
     const id = Date.now() + Math.random();
-    setScorePopups((prev) => [...prev, { id, value }]);
+    setScorePopups((prev) => [...prev.slice(-2), { id, value }]);
     window.setTimeout(() => {
       setScorePopups((prev) => prev.filter((p) => p.id !== id));
     }, 750);
@@ -361,7 +366,12 @@ export function useGame() {
       if (outcome.scoreGained > 0) {
         sound.playMerge(outcome.scoreGained);
         addScorePopup(outcome.scoreGained);
-        setScore((prev) => prev + outcome.scoreGained);
+        const nextScore = score + outcome.scoreGained;
+        setScore(nextScore);
+        if (nextScore > bestScoreRef.current) {
+          bestScoreRef.current = nextScore;
+          setBestScore(nextScore);
+        }
       } else {
         sound.playMove();
       }
