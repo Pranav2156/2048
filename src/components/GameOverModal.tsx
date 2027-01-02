@@ -289,7 +289,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         )}
 
         <div className="modal-actions">
-          <button className="btn btn-primary btn-lg" onClick={onRestart} autoFocus>
+          <button className="btn btn-primary btn-lg" onClick={onRestart}>
             <RestartIcon3D size={20} />
             <span>Try Again</span>
           </button>

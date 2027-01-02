@@ -41,7 +41,6 @@ export const App: React.FC = () => {
     bestScore,
     maxTile,
     status,
-    scorePopups,
     powerups,
     powerupsUsedCount,
     activePowerup,
@@ -113,7 +112,6 @@ export const App: React.FC = () => {
         <Header
           score={score}
           bestScore={bestScore}
-          scorePopups={scorePopups}
           currentTheme={themeId}
           account={account}
           onOpenTheme={openThemeModal}

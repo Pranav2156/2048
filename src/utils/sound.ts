@@ -1,6 +1,7 @@
 class SoundManager {
   private ctx: AudioContext | null = null;
   private isMuted: boolean = false;
+  private lastResumeAt: number = 0;
 
   constructor() {
     const saved = localStorage.getItem('2048_sound_muted');
@@ -15,7 +16,13 @@ class SoundManager {
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      const now = performance.now();
+      if (now - this.lastResumeAt > 1500) {
+        this.lastResumeAt = now;
+        void this.ctx.resume().catch(() => {
+          // Ignore resume errors on locked browsers
+        });
+      }
     }
   }
 

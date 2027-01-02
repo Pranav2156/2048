@@ -62,7 +62,6 @@ export const Board: React.FC<BoardProps> = memo(({
       className={`board-container ${isTargeting ? 'board-targeting' : ''} ${
         activePowerup === 'REMOVE' ? 'board-targeting-remove' : ''
       }`}
-      tabIndex={0}
       role="region"
       aria-label="2048 Game Board"
     >

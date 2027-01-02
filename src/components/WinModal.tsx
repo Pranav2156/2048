@@ -32,7 +32,6 @@ export const WinModal: React.FC<WinModalProps> = ({ score, onContinue, onRestart
           <button
             className="btn btn-primary btn-lg"
             onClick={onContinue}
-            autoFocus
           >
             <PlayIcon3D size={20} />
             <span>Keep Playing</span>

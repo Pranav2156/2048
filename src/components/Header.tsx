@@ -7,7 +7,7 @@ import {
   RestartIcon3D,
   TrophyIcon3D,
 } from './Icons3D';
-import { ScorePopup, ThemeId } from '../types';
+import { ThemeId } from '../types';
 import { ScoreBubble } from './ScoreBubble';
 import { UserAvatar } from './UserAvatar';
 import { THEMES } from '../themes/themes';
@@ -113,7 +113,6 @@ HeaderActionsBar.displayName = 'HeaderActionsBar';
 interface HeaderProps {
   score: number;
   bestScore: number;
-  scorePopups: ScorePopup[];
   currentTheme: ThemeId;
   account: AccountProfile;
   onOpenTheme: () => void;
@@ -126,7 +125,6 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = memo(({
   score,
   bestScore,
-  scorePopups,
   currentTheme,
   account,
   onOpenTheme,
@@ -159,7 +157,7 @@ export const Header: React.FC<HeaderProps> = memo(({
           <div className="score-card current-score">
             <span className="score-label">SCORE</span>
             <span className="score-value">{score.toLocaleString()}</span>
-            <ScoreBubble popups={scorePopups} />
+            <ScoreBubble score={score} />
           </div>
 
           <div className="score-card best-score">

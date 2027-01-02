@@ -34,6 +34,7 @@ export function useTouchGesture({
 
     let touchStart: { id: number; x: number; y: number } | null = null;
     let mouseStart: { x: number; y: number } | null = null;
+    let lastTouchTime = 0;
     let pendingRaf: number | null = null;
 
     const dispatchSwipe = (dx: number, dy: number) => {
@@ -49,8 +50,6 @@ export function useTouchGesture({
       if (pendingRaf !== null) {
         window.cancelAnimationFrame(pendingRaf);
       }
-      // Align state commit to the start of a clean animation frame so low-end devices
-      // never lose transition duration to main-thread stall time before paint.
       pendingRaf = window.requestAnimationFrame(() => {
         pendingRaf = null;
         flushSync(() => {
@@ -60,23 +59,19 @@ export function useTouchGesture({
     };
 
     const handleTouchStart = (e: TouchEvent) => {
-      sound.unlock();
+      lastTouchTime = performance.now();
       if (!enabledRef.current) return;
       if (e.touches.length !== 1) {
         touchStart = null;
         return;
       }
-      if (e.cancelable) e.preventDefault();
 
       const t = e.touches[0];
       touchStart = { id: t.identifier, x: t.clientX, y: t.clientY };
     };
 
     const handleTouchMove = (e: TouchEvent) => {
-      if (!enabledRef.current) return;
-      if (e.cancelable) e.preventDefault();
-
-      if (!touchStart) return;
+      if (!enabledRef.current || !touchStart) return;
 
       for (let i = 0; i < e.touches.length; i++) {
         const t = e.touches[i];
@@ -93,6 +88,7 @@ export function useTouchGesture({
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
+      lastTouchTime = performance.now();
       sound.unlock();
 
       if (!enabledRef.current || !touchStart) {
@@ -120,6 +116,7 @@ export function useTouchGesture({
     };
 
     const handleMouseDown = (e: MouseEvent) => {
+      if (performance.now() - lastTouchTime < 800) return;
       if (!enabledRef.current || e.button !== 0) return;
       mouseStart = { x: e.clientX, y: e.clientY };
     };
@@ -140,6 +137,10 @@ export function useTouchGesture({
     };
 
     const handleMouseUp = (e: MouseEvent) => {
+      if (performance.now() - lastTouchTime < 800) {
+        mouseStart = null;
+        return;
+      }
       sound.unlock();
       if (!enabledRef.current || !mouseStart) {
         mouseStart = null;
@@ -154,9 +155,11 @@ export function useTouchGesture({
       }
     };
 
-    el.addEventListener('touchstart', handleTouchStart, { passive: false });
-    el.addEventListener('touchmove', handleTouchMove, { passive: false });
-    el.addEventListener('touchend', handleTouchEnd, { passive: false });
+    // Passive touch listeners let the mobile compositor animate without blocking on main-thread JS
+    // (CSS touch-action: none + overscroll-behavior: none prevent scrolling/zooming natively).
+    el.addEventListener('touchstart', handleTouchStart, { passive: true });
+    el.addEventListener('touchmove', handleTouchMove, { passive: true });
+    el.addEventListener('touchend', handleTouchEnd, { passive: true });
     el.addEventListener('touchcancel', handleTouchCancel, { passive: true });
     el.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mousemove', handleMouseMove);

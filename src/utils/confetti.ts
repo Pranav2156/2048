@@ -1,44 +1,27 @@
 import confetti from 'canvas-confetti';
 
 export function fireWinConfetti() {
-  const count = 200;
-  const defaults = {
+  // Keep particle count lightweight so low-end mobile GPUs stay responsive when 2048 appears
+  const defaults: confetti.Options = {
     origin: { y: 0.6 },
     zIndex: 9999,
+    disableForReducedMotion: true,
   };
 
-  function fire(particleRatio: number, opts: confetti.Options) {
+  confetti({
+    ...defaults,
+    particleCount: 38,
+    spread: 65,
+    startVelocity: 42,
+  });
+
+  window.setTimeout(() => {
     confetti({
       ...defaults,
-      ...opts,
-      particleCount: Math.floor(count * particleRatio),
+      particleCount: 28,
+      spread: 95,
+      decay: 0.91,
+      scalar: 0.9,
     });
-  }
-
-  fire(0.25, {
-    spread: 26,
-    startVelocity: 55,
-  });
-
-  fire(0.2, {
-    spread: 60,
-  });
-
-  fire(0.35, {
-    spread: 100,
-    decay: 0.91,
-    scalar: 0.8,
-  });
-
-  fire(0.1, {
-    spread: 120,
-    startVelocity: 25,
-    decay: 0.92,
-    scalar: 1.2,
-  });
-
-  fire(0.1, {
-    spread: 120,
-    startVelocity: 45,
-  });
+  }, 140);
 }

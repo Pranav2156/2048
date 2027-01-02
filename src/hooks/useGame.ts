@@ -5,7 +5,6 @@ import {
   GameStatus,
   PowerupCounts,
   PowerupType,
-  ScorePopup,
   Tile,
 } from '../types';
 import {
@@ -86,7 +85,6 @@ export function useGame() {
   });
   const [status, setStatus] = useState<GameStatus>('PLAYING');
   const [wonAcknowledged, setWonAcknowledged] = useState<boolean>(false);
-  const [scorePopups, setScorePopups] = useState<ScorePopup[]>([]);
   const [undoHistory, setUndoHistory] = useState<GameSnapshot[]>([]);
   const [powerups, setPowerups] = useState<PowerupCounts>({ ...INITIAL_POWERUPS });
   const [powerupsUsedCount, setPowerupsUsedCount] = useState<number>(0);
@@ -286,13 +284,6 @@ export function useGame() {
     };
   }, []);
 
-  const addScorePopup = useCallback((value: number) => {
-    const id = Date.now() + Math.random();
-    setScorePopups((prev) => [...prev.slice(-2), { id, value }]);
-    window.setTimeout(() => {
-      setScorePopups((prev) => prev.filter((p) => p.id !== id));
-    }, 750);
-  }, []);
 
   const pushSnapshot = useCallback((snapshot: GameSnapshot) => {
     setUndoHistory((prev) => [...prev.slice(-(MAX_UNDO_HISTORY - 1)), snapshot]);
@@ -365,7 +356,6 @@ export function useGame() {
 
       if (outcome.scoreGained > 0) {
         sound.playMerge(outcome.scoreGained);
-        addScorePopup(outcome.scoreGained);
         const nextScore = score + outcome.scoreGained;
         setScore(nextScore);
         if (nextScore > bestScoreRef.current) {
@@ -418,7 +408,6 @@ export function useGame() {
       activePowerup,
       clearPendingTimers,
       pushSnapshot,
-      addScorePopup,
       triggerRewardUnlock,
     ]
   );
@@ -715,7 +704,6 @@ export function useGame() {
     maxTile,
     status,
     wonAcknowledged,
-    scorePopups,
     powerups,
     powerupsUsedCount,
     activePowerup,
