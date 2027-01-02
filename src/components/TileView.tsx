@@ -10,6 +10,29 @@ interface TileViewProps {
   onHover?: (value: number | null) => void;
 }
 
+function areTilePropsEqual(prev: TileViewProps, next: TileViewProps): boolean {
+  const a = prev.tile;
+  const b = next.tile;
+  return (
+    a.id === b.id &&
+    a.value === b.value &&
+    a.row === b.row &&
+    a.col === b.col &&
+    a.isNew === b.isNew &&
+    a.isMerged === b.isMerged &&
+    a.deleted === b.deleted &&
+    a.removing === b.removing &&
+    a.animDelayMs === b.animDelayMs &&
+    a.impactDir === b.impactDir &&
+    a.impactParity === b.impactParity &&
+    prev.isInteractive === next.isInteractive &&
+    prev.isSelected === next.isSelected &&
+    prev.isMatchHighlighted === next.isMatchHighlighted &&
+    prev.onSelect === next.onSelect &&
+    prev.onHover === next.onHover
+  );
+}
+
 export const TileView: React.FC<TileViewProps> = memo(
   ({
     tile,
@@ -77,7 +100,8 @@ export const TileView: React.FC<TileViewProps> = memo(
         <div className="tile-inner">{value}</div>
       </div>
     );
-  }
+  },
+  areTilePropsEqual
 );
 
 TileView.displayName = 'TileView';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { memo, useState, useEffect, useMemo, useRef } from 'react';
 import { Direction, PowerupType, Tile } from '../types';
 import { TileView } from './TileView';
 import { useTouchGesture } from '../hooks/useTouchGesture';
@@ -11,7 +11,18 @@ interface BoardProps {
   onTileClick: (tileId: number) => void;
 }
 
-export const Board: React.FC<BoardProps> = ({
+const GRID_CELL_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+
+const BackgroundGrid = memo(() => (
+  <div className="grid-background">
+    {GRID_CELL_INDICES.map((i) => (
+      <div key={i} className="grid-cell" />
+    ))}
+  </div>
+));
+BackgroundGrid.displayName = 'BackgroundGrid';
+
+export const Board: React.FC<BoardProps> = memo(({
   tiles,
   activePowerup,
   swapFirstTileId,
@@ -35,11 +46,15 @@ export const Board: React.FC<BoardProps> = ({
     }
   }, [activePowerup]);
 
-  // 16 background grid slots
-  const backgroundCells = Array.from({ length: 16 }, (_, i) => i);
-
-  // Maintain monotonic DOM ordering by persistent tile.id so CSS transitions never cancel
-  const sortedTiles = [...tiles].sort((a, b) => a.id - b.id);
+  // Maintain monotonic DOM ordering by persistent tile.id without copying if already sorted
+  const sortedTiles = useMemo(() => {
+    for (let i = 1; i < tiles.length; i++) {
+      if (tiles[i].id < tiles[i - 1].id) {
+        return [...tiles].sort((a, b) => a.id - b.id);
+      }
+    }
+    return tiles;
+  }, [tiles]);
 
   return (
     <div
@@ -51,12 +66,7 @@ export const Board: React.FC<BoardProps> = ({
       role="region"
       aria-label="2048 Game Board"
     >
-      {/* Background empty grid cells */}
-      <div className="grid-background">
-        {backgroundCells.map((i) => (
-          <div key={`cell-${i}`} className="grid-cell" />
-        ))}
-      </div>
+      <BackgroundGrid />
 
       {/* Dynamic Animated Tiles */}
       <div className="tiles-container">
@@ -71,7 +81,7 @@ export const Board: React.FC<BoardProps> = ({
               isMatchHighlighted={
                 activePowerup === 'REMOVE' && hoveredValue !== null && tile.value === hoveredValue
               }
-              onSelect={onTileClick}
+              onSelect={isInteractive ? onTileClick : undefined}
               onHover={activePowerup === 'REMOVE' ? setHoveredValue : undefined}
             />
           );
@@ -79,4 +89,6 @@ export const Board: React.FC<BoardProps> = ({
       </div>
     </div>
   );
-};
+});
+
+Board.displayName = 'Board';

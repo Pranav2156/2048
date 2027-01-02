@@ -686,10 +686,17 @@ export function useGame() {
     localStorage.removeItem(STORAGE_KEY_STATE);
   }, [clearPendingTimers]);
 
-  const maxTile = useMemo(
-    () => tiles.reduce((max, t) => (!t.deleted && t.value > max ? t.value : max), 2),
-    [tiles]
-  );
+  const { maxTile, activeTileCount } = useMemo(() => {
+    let max = 2;
+    let count = 0;
+    for (const t of tiles) {
+      if (!t.deleted && !t.removing) {
+        count++;
+        if (t.value > max) max = t.value;
+      }
+    }
+    return { maxTile: max, activeTileCount: count };
+  }, [tiles]);
 
   return {
     tiles,
@@ -706,8 +713,8 @@ export function useGame() {
     powerupNotice,
     unlockedFlash,
     canUndo: powerups.undo > 0 && undoHistory.length > 0,
-    canUseSwap: powerups.swap > 0 && purgeDeletedTiles(tiles).length >= 2,
-    canUseRemove: powerups.remove > 0 && purgeDeletedTiles(tiles).length > 0,
+    canUseSwap: powerups.swap > 0 && activeTileCount >= 2,
+    canUseRemove: powerups.remove > 0 && activeTileCount > 0,
     showGameOverModal: status === 'GAME_OVER' && !isGameOverDismissed,
     isGameOverRescuing: status === 'GAME_OVER' && isGameOverDismissed,
     move,

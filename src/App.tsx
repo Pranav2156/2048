@@ -206,37 +206,45 @@ export const App: React.FC = () => {
       </div>
 
       {/* Theme Selector Modal */}
-      <ThemeSelector
-        currentTheme={themeId}
-        onSelectTheme={setThemeId}
-        isOpen={isThemeOpen}
-        onClose={() => setIsThemeOpen(false)}
-      />
+      {isThemeOpen && (
+        <ThemeSelector
+          currentTheme={themeId}
+          onSelectTheme={setThemeId}
+          isOpen={isThemeOpen}
+          onClose={() => setIsThemeOpen(false)}
+        />
+      )}
 
       {/* Global Leaderboard Modal */}
-      <LeaderboardModal
-        isOpen={isLeaderboardOpen}
-        onClose={() => setIsLeaderboardOpen(false)}
-        currentScore={score}
-        maxTile={maxTile}
-        powerupsUsedCount={powerupsUsedCount}
-        account={account}
-        onOpenAccount={openAccountModal}
-        onScoreUploaded={markRunUploaded}
-      />
+      {isLeaderboardOpen && (
+        <LeaderboardModal
+          isOpen={isLeaderboardOpen}
+          onClose={() => setIsLeaderboardOpen(false)}
+          currentScore={score}
+          maxTile={maxTile}
+          powerupsUsedCount={powerupsUsedCount}
+          account={account}
+          onOpenAccount={openAccountModal}
+          onScoreUploaded={markRunUploaded}
+        />
+      )}
 
       {/* Account / Auth Modal */}
-      <AccountModal
-        isOpen={isAccountOpen}
-        onClose={() => setIsAccountOpen(false)}
-        account={account}
-      />
+      {isAccountOpen && (
+        <AccountModal
+          isOpen={isAccountOpen}
+          onClose={() => setIsAccountOpen(false)}
+          account={account}
+        />
+      )}
 
       {/* How to Play Modal */}
-      <HowToPlayModal
-        isOpen={isHelpOpen}
-        onClose={() => setIsHelpOpen(false)}
-      />
+      {isHelpOpen && (
+        <HowToPlayModal
+          isOpen={isHelpOpen}
+          onClose={() => setIsHelpOpen(false)}
+        />
+      )}
     </div>
   );
 };
